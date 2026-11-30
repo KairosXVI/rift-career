@@ -315,6 +315,14 @@
         return `${p.name} se queda en el club.`;
       },
     },
+    // Patrocinador para tu club
+    club_sponsor: {
+      apply: (S, d, i) => {
+        if (i === 0) return RC.INV.clubSponsorSign(S, d, 1);
+        if (i === 1) return U.chance(0.5) ? RC.INV.clubSponsorSign(S, d, 1.25) : `${d.name} no acepta subir la oferta y se retira.`;
+        return `Rechazas a ${d.name}.`;
+      },
+    },
     // Propuesta de inversión
     venture: {
       apply: (S, d, i) => (i === 0 ? RC.INV.startVenture(S, d, 1) : i === 1 ? RC.INV.startVenture(S, d, 0.5) : 'Rechazas la propuesta.'),

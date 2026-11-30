@@ -815,6 +815,12 @@
       G.clubCands = G.clubCands && G.clubCands.role === role ? G.clubCands : { role, list: t.roster[role] === 'USER' ? [] : I.clubCandidates(S, role).map((p) => p.id) };
       body = `<div class="seg sm">${C.ROLES.map((r) => `<button class="seg-b ${r === role ? 'on' : ''}" data-act="clubRole" data-v="${r}" ${t.roster[r] === 'USER' ? 'disabled' : ''}>${C.ROLE_ES[r]}</button>`).join('')}</div>
         <div class="stack" style="gap:6px">${G.clubCands.list.map((pid) => { const p = S.world.players[pid]; if (!p) return ''; const pt = p.team ? S.world.teams[p.team] : null; return `<div class="opt-btn" style="cursor:default"><span class="team-cell">${pt ? teamLogo(pt, 24) : ''}<span><b>${esc(p.name)}</b> <span class="small muted">${p.age} años${pt ? ' · ' + esc(pt.short) + ' (' + esc(C.LEAGUES[pt.league].name) + ')' : ' · libre'} · pide ${U.money(I.wage(S, p, t.league))}/año</span></span></span><span class="row"><span class="ovr sm">${W.ovr(p).toFixed(0)}</span><button class="btn sm primary" data-act="clubSign" data-v="${p.id}">Fichar · ${U.money(I.transferFee(S, p))}</button></span></div>`; }).join('') || '<p class="small muted">No hay jugadores mejores disponibles para ese puesto.</p>'}</div>`;
+    } else if (view === 'patro') {
+      const sp = c.sponsors || [];
+      const slots = I.clubSponsorSlots(c);
+      body = `<p class="small muted" style="margin:0 0 8px">Las marcas pagan cada semana a la caja del club. Pagan más cuanto mejor es la liga, el puesto en el ranking mundial y los títulos recientes. Tienes ${slots} huecos (+1 cada 2 niveles de instalaciones). Una marca pagaría ahora unos <b class="gold">${U.money(I.clubSponsorValue(S))}</b> por semana.</p>
+        ${sp.length ? sp.map((x) => `<div class="attr" style="grid-template-columns:1fr auto auto"><span><b style="color:var(--bright)">${esc(x.name)}</b></span><span class="num gold">${U.money(x.pay)}/sem</span><span class="small muted">hasta ${x.until}</span></div>`).join('') : '<p class="small muted">Tu club no tiene patrocinadores todavía.</p>'}
+        <div class="row" style="margin-top:10px"><button class="btn sm primary" data-act="clubSponsorSearch" ${sp.length >= slots || c.sponsorSearch === P.periodKey(S) ? 'disabled' : ''}>Buscar patrocinador</button><span class="small muted">${c.sponsorSearch === P.periodKey(S) ? 'Ya buscaste este split.' : sp.length >= slots ? 'No te quedan huecos.' : 'Una búsqueda por split. Además, a veces las marcas escriben solas.'}</span></div>`;
     } else if (view === 'cantera') {
       body = `<p class="small muted" style="margin:0 0 8px">Tres jóvenes nuevos cada temporada. Cuanto mejores sean las instalaciones, más talento sale. Crecen rápido, pero se van si no los subes antes de cumplir 20 años.</p>
         <div class="stack" style="gap:6px">${youth.map((p) => `<div class="opt-btn" style="cursor:default"><span><b>${esc(p.name)}</b> <span class="small muted">${C.ROLE_ES[p.role]} · ${p.age} años · talento ${p.talent >= 1.4 ? 'excepcional' : p.talent >= 1.25 ? 'alto' : 'bueno'}</span></span><span class="row"><span class="ovr sm">${W.ovr(p).toFixed(0)}</span><button class="btn sm primary" data-act="clubPromote" data-v="${p.id}" ${t.roster[p.role] === 'USER' ? 'disabled' : ''}>Subir al primer equipo</button></span></div>`).join('') || '<p class="small muted">Sin jóvenes ahora mismo.</p>'}</div>`;
@@ -829,9 +835,9 @@
     return `<div class="panel" style="border-color:var(--gold-d)"><div class="panel-h"><h2>Tu club</h2><button class="btn sm danger" data-act="clubSell">Vender el club</button></div>
       <div class="row" style="gap:14px">${teamLogo(t, 64)}<div><h3 style="font-size:20px">${esc(t.name)}</h3><span class="small muted">${esc(C.LEAGUES[t.league].full)} · #${Season.worldRank(S, t.id)} mundial · valor ${U.money(I.teamPrice(S, t))}</span></div></div>
       ${goal ? `<div class="alert" style="margin-top:12px"><b class="gold">Objetivo ${goal.year}:</b> ${esc(goal.text)} · premio ${U.money(goal.reward)}${(c.goalLog || []).length ? ` <span class="small muted">· Historial: ${c.goalLog.map((g) => `${g.year} ${g.ok ? '✓' : '✗'}`).join(' ')}</span>` : ''}</div>` : ''}
-      <div class="kv" style="margin-top:12px"><div><small>Caja del club</small><b class="${c.budget >= 0 ? '' : 'bad'}">${U.money(c.budget)}</b></div><div><small>Ingresos / semana</small><b class="good">${U.money(w.income)}</b></div><div><small>Sueldos / semana</small><b class="bad">${U.money(w.wages)}</b></div><div><small>Otros gastos</small><b class="bad">${U.money(w.costs - w.wages)}</b></div><div><small>Beneficio acumulado</small><b>${U.money(c.profit)}</b></div></div>
+      <div class="kv" style="margin-top:12px"><div><small>Caja del club</small><b class="${c.budget >= 0 ? '' : 'bad'}">${U.money(c.budget)}</b></div><div><small>Ingresos / semana</small><b class="good">${U.money(w.income)}</b></div><div><small>De patrocinios</small><b class="good">${U.money(w.sponsors || 0)}</b></div><div><small>Sueldos / semana</small><b class="bad">${U.money(w.wages)}</b></div><div><small>Otros gastos</small><b class="bad">${U.money(w.costs - w.wages)}</b></div><div><small>Beneficio acumulado</small><b>${U.money(c.profit)}</b></div></div>
       <div class="row" style="margin-top:12px"><input class="input" type="number" min="10000" step="10000" id="club-amt" value="100000" style="width:150px"><button class="btn sm blue" data-act="clubMove" data-v="in">Meter en el club</button><button class="btn sm" data-act="clubMove" data-v="out">Sacar del club</button></div>
-      <div class="seg sm" style="margin-top:14px">${[['plantilla', 'Plantilla y contratos'], ['fichajes', 'Fichajes'], ['cantera', 'Cantera'], ['staff', 'Instalaciones y entrenador']].map(([id, n]) => `<button class="seg-b ${view === id ? 'on' : ''}" data-act="clubView" data-v="${id}">${n}</button>`).join('')}</div>
+      <div class="seg sm" style="margin-top:14px">${[['plantilla', 'Plantilla y contratos'], ['fichajes', 'Fichajes'], ['cantera', 'Cantera'], ['patro', 'Patrocinadores'], ['staff', 'Instalaciones y entrenador']].map(([id, n]) => `<button class="seg-b ${view === id ? 'on' : ''}" data-act="clubView" data-v="${id}">${n}</button>`).join('')}</div>
       ${body}
     </div>`;
   }
@@ -1278,6 +1284,8 @@
     clubSign: (d) => { G.clubCands = null; after(RC.INV.clubSign(G.S, d.v)); },
     ffOpen: () => { G.modal = ffModal; RC.render(); },
     ffPlan: (d) => { G.S.pl.ffPlan = d.v; RC.render(); },
+    ffToggle: (d) => { const a = (G.S.pl.ffAuto = G.S.pl.ffAuto || {}); a[d.v] = !a[d.v]; RC.render(); },
+    clubSponsorSearch: () => after(RC.INV.clubSponsorSearch(G.S)),
     ffGo: (d) => { G.modal = null; runFastForward(d.v); },
     ffKeyPlay: () => { G.modal = null; G.ffKey = false; autoActions(G.S, G.S.pl.ffPlan || 'eq'); handlers.advance(); },
     ffLastReport: () => { const r = G.S.lastReport; if (r) { G.modal = reportModal(r); RC.render(); } },
@@ -1513,9 +1521,14 @@
     const S = G.S;
     const plan = S.pl.ffPlan || 'eq';
     const unit = S.amateur ? 'mes' : 'semana';
-    return `<h2>Avance rápido</h2><p class="small muted" style="margin:4px 0 12px">Tus acciones se hacen solas con el plan elegido. Descansa si la energía baja de 40 y cumple las acciones publicitarias. Se para si llega una decisión, una oferta, un patrocinio, un momento clave o ganas un título.</p>
+    return `<h2>Avance rápido</h2><p class="small muted" style="margin:4px 0 12px">Tus acciones se hacen solas con el plan elegido. Descansa si la energía baja de 40 y cumple las acciones publicitarias. Se para si llega una decisión, una oferta, un patrocinio, un momento clave o ganas un título (puedes hacer que las decisiones y los patrocinios se resuelvan solos).</p>
       <h3 style="margin-bottom:8px">Plan</h3>
       <div class="opt-grid">${PLANS.map(([id, n, dsc]) => `<button class="opt ${plan === id ? 'on' : ''}" data-act="ffPlan" data-v="${id}"><b>${n}</b><small>${dsc}</small></button>`).join('')}</div>
+      <h3 style="margin:16px 0 8px">Mientras simulas</h3>
+      <div class="stack" style="gap:6px">
+        <button class="opt-btn" data-act="ffToggle" data-v="dec"><span>Decidir automáticamente <span class="small muted">(elige la opción por defecto de cada decisión y no se para)</span></span><span class="badge ${(S.pl.ffAuto || {}).dec ? 'win' : ''}">${(S.pl.ffAuto || {}).dec ? 'Sí' : 'No'}</span></button>
+        <button class="opt-btn" data-act="ffToggle" data-v="spon"><span>Aceptar patrocinadores automáticamente <span class="small muted">(si te quedan huecos)</span></span><span class="badge ${(S.pl.ffAuto || {}).spon ? 'win' : ''}">${(S.pl.ffAuto || {}).spon ? 'Sí' : 'No'}</span></button>
+      </div>
       <h3 style="margin:16px 0 8px">¿Hasta cuándo?</h3>
       <div class="stack" style="gap:8px">
         <button class="opt-btn" data-act="ffGo" data-v="one"><span>Solo esta ${unit}</span><span class="badge">1 turno</span></button>
@@ -1533,8 +1546,26 @@
     const titles0 = S.pl.titles.length;
     const startPhase = S.cal[S.turn] && S.cal[S.turn].phase, startYear = S.year, wasAm = S.amateur;
     const log = [];
+    const auto = S.pl.ffAuto || {};
+    const autoLog = [];
     let reason = '', last = null, guard = 0;
     while (guard++ < 80 && !S.over) {
+      // Decisiones y patrocinios automáticos
+      if (auto.dec) {
+        for (const m of RC.EV.pending(S)) {
+          if (pend0.has(m.id)) continue;
+          const i = m.def != null ? m.def : m.options.length - 1;
+          const r = RC.EV.resolve(S, m.id, i, m.options[i].mg ? RC.MG.simScore(S) : undefined);
+          autoLog.push(`${m.title}: ${m.options[i].label}. ${r.msg || ''}`);
+        }
+      }
+      if (auto.spon) {
+        for (const o of S.sponsorOffers.slice()) {
+          if (sp0.has(o.id)) continue;
+          const r = P.acceptSponsor(S, o.id);
+          if (r && r.ok) autoLog.push(r.msg); else { P.declineSponsor(S, o.id); }
+        }
+      }
       if (guard > 1 || mode !== 'one') {
         if (RC.EV.pending(S).some((m) => !pend0.has(m.id))) { reason = 'Tienes una decisión nueva en Mensajes.'; break; }
         if (S.offers.some((o) => !off0.has(o.id))) { reason = 'Has recibido una oferta de contrato.'; break; }
@@ -1555,10 +1586,10 @@
     if (!reason && guard >= 80) reason = 'Pausa de seguridad tras muchos turnos.';
     RC.save();
     RC.cloudPush();
-    G.modal = () => ffSummary(log, reason, last);
+    G.modal = () => ffSummary(log, reason, last, autoLog);
     RC.render();
   }
-  function ffSummary(log, reason, last) {
+  function ffSummary(log, reason, last, autoLog = []) {
     const S = G.S;
     const rows = log.slice(-25).map((l) => {
       const r = l.res;
@@ -1569,6 +1600,7 @@
     return `<h2>Resumen del avance</h2><p class="small muted" style="margin:4px 0 10px">${log.length} turno${log.length === 1 ? '' : 's'} simulado${log.length === 1 ? '' : 's'}.</p>
       ${reason ? `<div class="alert" style="margin-bottom:10px">${esc(reason)}</div>` : ''}
       <div class="ff-list">${rows || '<p class="muted">No se ha avanzado ningún turno.</p>'}</div>
+      ${autoLog.length ? `<h3 style="margin:14px 0 6px">Decidido automáticamente</h3><div class="feed">${autoLog.slice(-12).map((x) => `<div class="small">${esc(x)}</div>`).join('')}</div>` : ''}
       ${last && last.events.length ? `<h3 style="margin:14px 0 6px">Última jornada</h3>${last.events.slice(0, 5).map((e) => `<div class="alert blue small" style="margin-bottom:6px">${esc(e)}</div>`).join('')}` : ''}
       <div class="row" style="justify-content:flex-end;margin-top:12px">${last && last.user ? '<button class="btn" data-act="ffLastReport">Ver el último partido</button>' : ''}${G.ffKey ? '<button class="btn primary" data-act="ffKeyPlay">Jugar el momento clave</button>' : '<button class="btn primary" data-act="closeModal">Continuar</button>'}</div>`;
   }

@@ -344,7 +344,55 @@
     const income = (price * 0.0026) * (0.7 + U.clamp((RC.Season.elo(S, t) - 1100) / 800, 0, 1)) * (c.boardMult || 1);
     const wages = U.sum(Object.values(c.contracts).map((k) => k.salary)) / 52;
     const costs = wages + c.facility * 1200 + (c.coachObj ? c.coachObj.salary : 0);
-    return { income, costs, wages };
+    const sponsors = U.sum((c.sponsors || []).map((x) => x.pay));
+    return { income: income + sponsors, base: income, sponsors, costs, wages };
+  };
+
+  // ---------- Patrocinadores del club ----------
+  const CLUB_BRANDS = ['Mercedes-Lumen', 'Vertex Bank', 'Kairo Sillas', 'Orbis PC', 'Pulse Mobile', 'Helix Energy', 'Zenith Electronics', 'Aurora Airlines', 'Titan Watches', 'Nexwave Periféricos', 'Fizzy Cola', 'Astra Motors', 'NovaBank', 'TurboFood', 'Lumen Wear'];
+  INV.clubSponsorSlots = (c) => 2 + Math.floor(c.facility / 2);
+  // Lo que pagaría una marca por semana: depende de la liga, el ranking mundial y los títulos recientes
+  INV.clubSponsorValue = function (S) {
+    const t = INV.clubTeam(S);
+    const L = C.LEAGUES[t.league];
+    const base = { 1: 30000, 2: 18000, 3: 8000, 4: 3500, 5: 1500 }[L.tier];
+    const elo = U.clamp((RC.Season.elo(S, t) - 1100) / 700, 0, 1.2);
+    const h = RC.Season.hist(S).years;
+    const recent = Object.keys(h).filter((y) => +y >= S.year - 1).reduce((n, y) => n + Object.values(h[y].intl).filter((x) => x.champ === t.name).length + Object.values(h[y].leagues[t.league] || {}).filter((x) => x.champ === t.name).length, 0);
+    return base * (0.6 + elo) * (1 + Math.min(0.6, recent * 0.15)) * (c => 1 + (c.boardMult ? c.boardMult - 1 : 0))(S.club);
+  };
+  INV.clubSponsorOffer = function (S, manual) {
+    const c = S.club;
+    if (!c || !RC.EV) return false;
+    c.sponsors = c.sponsors || [];
+    if (c.sponsors.length >= INV.clubSponsorSlots(c) || RC.EV.pending(S).some((m) => m.ev === 'club_sponsor')) return false;
+    const brand = U.pick(CLUB_BRANDS.filter((b) => !c.sponsors.some((x) => x.name === b)));
+    const pay = Math.round((INV.clubSponsorValue(S) * U.rand(manual ? 0.75 : 0.85, manual ? 1.05 : 1.2)) / 100) * 100;
+    const years = U.randInt(1, 3);
+    const t = INV.clubTeam(S);
+    RC.EV.msg(S, { ev: 'club_sponsor', expires: (S.clock || 0) + 3, def: 0, from: { name: brand, kind: 'brand' }, title: `${brand} quiere patrocinar a ${t.short}`, text: `Ofrecen ${U.money(pay)} por semana a ${t.name} durante ${years} temporada${years > 1 ? 's' : ''}. El dinero va a la caja del club.`, data: { name: brand, pay, years },
+      options: [{ label: `Aceptar ${U.money(pay)}/semana`, hint: 'Seguro' }, { label: 'Negociar un 25 % más', hint: 'Arriesgado' }, { label: 'Rechazar', hint: 'Seguro' }] });
+    return true;
+  };
+  INV.clubSponsorSign = function (S, d, mult) {
+    const c = S.club;
+    if (!c) return 'Ya no tienes club.';
+    c.sponsors = c.sponsors || [];
+    if (c.sponsors.length >= INV.clubSponsorSlots(c)) return 'No te quedan huecos de patrocinio en el club.';
+    const pay = Math.round(d.pay * mult);
+    c.sponsors.push({ name: d.name, pay, until: S.year + d.years - 1 });
+    return `${d.name} patrocina a tu club: ${U.money(pay)} por semana hasta ${S.year + d.years - 1}.`;
+  };
+  // Buscar patrocinador a mano: una vez por split
+  INV.clubSponsorSearch = function (S) {
+    const c = S.club;
+    const key = P.periodKey(S);
+    if (c.sponsorSearch === key) return { ok: false, msg: 'Ya buscaste patrocinador este split. Inténtalo en el siguiente.' };
+    if ((c.sponsors || []).length >= INV.clubSponsorSlots(c)) return { ok: false, msg: 'No te quedan huecos de patrocinio. Mejora las instalaciones para tener más.' };
+    c.sponsorSearch = key;
+    if (!U.chance(0.75)) return { ok: false, msg: 'Ninguna marca se interesa ahora mismo. Mejora resultados o ranking.' };
+    INV.clubSponsorOffer(S, true);
+    return { ok: true, msg: 'Una marca está interesada. Tienes la oferta en Mensajes.' };
   };
 
   // ---------- Cada semana ----------
@@ -409,6 +457,8 @@
       c.profit += net;
       if (c.budget < -500000 && !c.warned) { c.warned = true; events.push('La caja de tu club está en números rojos. Mete dinero o véndelo.'); }
       if (c.budget >= 0) c.warned = false;
+      // Patrocinadores que se ofrecen solos
+      if (U.chance(0.025 * f)) INV.clubSponsorOffer(S, false);
       // Ofertas por tus jugadores
       const t = INV.clubTeam(S);
       if (RC.EV && !RC.EV.pending(S).some((m) => m.ev === 'club_offer') && U.chance(0.035 * f)) {
@@ -453,6 +503,8 @@
       c.goalLog = (c.goalLog || []).concat([{ year: c.goal.year, text: c.goal.text, ok }]).slice(-10);
     }
     INV.ensureContracts(S);
+    // Patrocinios del club que terminan
+    c.sponsors = (c.sponsors || []).filter((x) => { if (x.until >= S.year) return true; out.push(`Termina el patrocinio de ${x.name} con tu club.`); return false; });
     for (const [pid, k] of Object.entries(c.contracts)) {
       if (k.end >= S.year) continue;
       const p = S.world.players[pid];
