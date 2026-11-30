@@ -205,6 +205,12 @@
     { id: 'rich', name: 'Millonario', desc: 'Ten 1.000.000 € en la cuenta.', money: 0, fans: 50000 },
     { id: 'setup', name: 'Setup definitivo', desc: 'Todo el equipamiento al nivel máximo.', money: 0, fans: 20000 },
     { id: 'elite', name: 'Staff de élite', desc: 'Ten 3 miembros del staff en nivel Élite.', money: 0, fans: 20000 },
+    { id: 'golden', name: 'Golden Road', desc: 'Gana en una misma temporada los 3 splits de tu liga, el MSI y los Worlds.', money: 500000, fans: 1000000 },
+    { id: 'golden_perfect', name: 'Golden Road perfecto', desc: 'Lo mismo, y además el First Stand y la Esports World Cup.', money: 1000000, fans: 2000000 },
+    { id: 'skin', name: 'Inmortalizado', desc: 'Consigue tu skin de campeón del mundo.', money: 0, fans: 100000 },
+    { id: 'investor', name: 'Inversor', desc: 'Alcanza un patrimonio de 10 millones.', money: 0, fans: 30000 },
+    { id: 'owner', name: 'Dueño de un club', desc: 'Compra un equipo profesional.', money: 0, fans: 100000 },
+    { id: 'owner_player', name: 'Jugador y presidente', desc: 'Juega en el club del que eres dueño.', money: 0, fans: 150000 },
   ];
 
   // Academias y su primer equipo

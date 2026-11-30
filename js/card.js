@@ -45,6 +45,7 @@
         ctx.strokeStyle = GOLD; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(W - 220, 330, 140, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = DIM; ctx.font = '600 22px Inter, sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(`${D.champName(champId)}${top ? ' · ' + top[1] + ' partidas' : ''}`, W - 220, 505);
+        if ((pl.skins || []).length) { ctx.fillStyle = GOLDL; ctx.font = '700 20px Inter, sans-serif'; ctx.fillText('Skin de campeón: ' + pl.skins.map((k) => D.champName(k.champ) + ' ' + k.year).join(', '), W - 220, 535); }
       }
       // Media máxima y nombre
       ctx.textAlign = 'left';

@@ -41,6 +41,9 @@ Las ofertas de los clubes suelen llegar en pretemporada, durante el MSI y despu�
 ### Fin de la carrera
 Puedes retirarte desde los 27 años. A partir de esa edad los atributos bajan cada año. Si pasas un año entero sin equipo, la carrera termina. Las carreras acabadas se guardan en el Salón de la fama.
 
+### Patrimonio (final de carrera)
+Con dinero puedes comprar inmuebles y negocios que pagan cada semana, invertir en fondos (indexado, startups o cripto) y comprar un club entero. Como dueño gestionas su caja, mejoras sus instalaciones y su cuerpo técnico, y fichas jugadores pagando traspasos.
+
 ### Partidas
 Hay 3 espacios de guardado. En la versión de claude.ai las partidas se guardan también en tu cuenta (en la nube), así que puedes seguirlas desde cualquier dispositivo. Cada partida se guarda sola en su espacio después de cada acción. Desde la pestaña Partida puedes guardar una copia en otro espacio, exportarla a un archivo o importarla.
 

@@ -477,8 +477,8 @@
     return out;
   };
 
-  EV.signPlayer = function (S, pid, baseProb) {
-    const team = P.team(S);
+  EV.signPlayer = function (S, pid, baseProb, teamId) {
+    const team = teamId ? S.world.teams[teamId] : P.team(S);
     const p = S.world.players[pid];
     if (!team || !p) return { ok: false, msg: 'Ese jugador ya no está disponible.' };
     const interested = (S.pl.interested || []).some((x) => x.pid === pid);
@@ -505,17 +505,22 @@
   };
 
   // Petición anual del jugador
+  // Peticiones por temporada según tu papel: franquicia 3, capitán 2, el resto 1
+  EV.requestsAllowed = (S) => { const st = EV.status(S); return !st || st.id === 'promesa' ? 0 : st.id === 'franquicia' ? 3 : st.id === 'capitan' ? 2 : 1; };
+  EV.requestsUsed = (S) => (S.pl.reqYear === S.year ? S.pl.reqUsed || 0 : 0);
+  EV.requestsLeft = (S) => Math.max(0, EV.requestsAllowed(S) - EV.requestsUsed(S));
   EV.canRequest = function (S) {
     const st = EV.status(S);
     if (!st) return { ok: false, why: 'Necesitas tener equipo.' };
     if (st.id === 'promesa') return { ok: false, why: 'Como promesa, el club no atiende tus peticiones de fichaje.' };
-    if (S.pl.requestYear === S.year) return { ok: false, why: `Ya hiciste tu petición de ${S.year}. Podrás hacer otra la próxima temporada.` };
+    if (EV.requestsLeft(S) <= 0) return { ok: false, why: `Ya has usado tus ${EV.requestsAllowed(S)} petición(es) de ${S.year}. Podrás hacer más la próxima temporada.` };
     return { ok: true };
   };
   EV.request = function (S, pid) {
     const c = EV.canRequest(S);
     if (!c.ok) return { ok: false, msg: c.why };
-    S.pl.requestYear = S.year;
+    S.pl.reqUsed = EV.requestsUsed(S) + 1;
+    S.pl.reqYear = S.year;
     const r = EV.signPlayer(S, pid, EV.statusW(S));
     if (!r.ok) rel(S, -3);
     EV.msg(S, { from: { name: 'Dirección deportiva', kind: 'club', teamId: S.pl.teamId }, title: r.ok ? 'Petición aceptada' : 'Petición rechazada', text: r.msg });

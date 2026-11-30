@@ -193,6 +193,7 @@
       leagues[lg] = { stats: {}, teams, sched: rounds.slice(0, REG_ROUNDS).map((r) => r.map(([a, b]) => ({ a, b, bo: 1, res: null }))), table, po: null, champion: null, place: null };
     }
     S.comp.split = { id: phase, leagues };
+    for (const t of Object.values(S.world.teams)) t.eloStart = Season.elo(S, t);
   }
 
   Season.sortedTable = function (L) {
@@ -299,6 +300,24 @@
     }
   }
 
+  // ---------- Power ranking mundial (sistema de puntos tipo Elo, como el Global Power Ranking) ----------
+  Season.elo = function (S, t) {
+    if (t.elo == null) t.elo = Math.round(1200 + (W.teamAvgOvr(S, t) - 80) * 30);
+    return t.elo;
+  };
+  function rate(S, res, ctx) {
+    const A = S.world.teams[res.a], B = S.world.teams[res.b];
+    const ra = Season.elo(S, A), rb = Season.elo(S, B);
+    const exp = 1 / (1 + Math.pow(10, (rb - ra) / 400));
+    const k = (ctx.intl ? 40 : ctx.playoff ? 28 : 20) * (res.bo > 1 ? 1 + Math.abs(res.sa - res.sb) / (res.bo * 2) : 1);
+    const sA = res.winner === res.a ? 1 : 0;
+    A.elo = Math.round(ra + k * (sA - exp));
+    B.elo = Math.round(rb + k * ((1 - sA) - (1 - exp)));
+    for (const [t, w] of [[A, sA === 1], [B, sA === 0]]) t.last = (t.last || []).concat([w ? 'V' : 'D']).slice(-5);
+  }
+  Season.powerRanking = (S) => Object.values(S.world.teams).map((t) => ({ t, elo: Season.elo(S, t), d: Season.elo(S, t) - (t.eloStart != null ? t.eloStart : Season.elo(S, t)) })).sort((a, b) => b.elo - a.elo);
+  Season.worldRank = (S, tid) => Season.powerRanking(S).findIndex((x) => x.t.id === tid) + 1;
+
   // Acumula las estadísticas de cada jugador en el split (o torneo)
   function addStats(stats, res) {
     for (const b of res.boards || []) {
@@ -325,6 +344,7 @@
     const res = Sim.playSeries(S, m.a, m.b, m.bo);
     m.res = { winner: res.winner, loser: res.loser, sa: res.sa, sb: res.sb };
     if (ctx.stats) addStats(ctx.stats, res);
+    rate(S, res, ctx);
     const uid = S.pl.teamId;
     if (uid && (m.a === uid || m.b === uid)) {
       RC.P.recordSeries(S, res, ctx);

@@ -200,7 +200,7 @@
   // ---------- Juego ----------
   const TABS = [
     ['inicio', 'Inicio'], ['mensajes', 'Mensajes'], ['jugador', 'Jugador'], ['campeones', 'Campeones'], ['tienda', 'Tienda'], ['staff', 'Staff'],
-    ['equipo', 'Equipo'], ['competicion', 'Competición'], ['mundo', 'Mundo'], ['mercado', 'Mercado'], ['patrocinios', 'Patrocinios'], ['carrera', 'Carrera'], ['partida', 'Partida'],
+    ['equipo', 'Equipo'], ['competicion', 'Competición'], ['mundo', 'Mundo'], ['mercado', 'Mercado'], ['patrocinios', 'Patrocinios'], ['patrimonio', 'Patrimonio'], ['carrera', 'Carrera'], ['partida', 'Partida'],
   ];
 
   function viewGame() {
@@ -210,9 +210,9 @@
     const team = P.team(S);
     const alerts = { mercado: S.offers.length > 0, patrocinios: S.sponsorOffers.length > 0, mensajes: RC.EV.unread(S) > 0 };
     let tabs = TABS;
-    if (S.amateur) tabs = TABS.filter(([id]) => !['equipo', 'competicion', 'mundo'].includes(id));
+    if (S.amateur) tabs = TABS.filter(([id]) => !['equipo', 'competicion', 'mundo', 'patrimonio'].includes(id));
     if (!tabs.some(([id]) => id === G.tab)) G.tab = 'inicio';
-    const body = { inicio: tabInicio, jugador: tabJugador, campeones: tabCampeones, tienda: tabTienda, staff: tabStaff, equipo: tabEquipo, competicion: tabCompeticion, mundo: tabMundo, mensajes: tabMensajes, mercado: tabMercado, patrocinios: tabPatrocinios, carrera: tabCarrera, partida: tabPartida }[G.tab]();
+    const body = { inicio: tabInicio, jugador: tabJugador, campeones: tabCampeones, tienda: tabTienda, staff: tabStaff, equipo: tabEquipo, competicion: tabCompeticion, mundo: tabMundo, mensajes: tabMensajes, patrimonio: tabPatrimonio, mercado: tabMercado, patrocinios: tabPatrocinios, carrera: tabCarrera, partida: tabPartida }[G.tab]();
     return `<header class="topbar"><div class="wrap">
       <div class="topbar-in">
         <div class="brand">RIFT <span>CAREER</span></div>
@@ -338,10 +338,30 @@
     if (fx.pending) return `<p>${esc(fx.label)}: el rival se decide esta semana.</p>`;
     const A = S.world.teams[fx.a], B = S.world.teams[fx.b];
     return `<div class="match">
-      <div class="side">${teamLogo(A, 64)}<span class="nm">${esc(A.name)}</span><span class="num small">${W.teamAvgOvr(S, A).toFixed(1)}</span></div>
-      <div class="side"><span class="vs">VS</span><span class="badge">Bo${fx.bo}</span></div>
-      <div class="side">${teamLogo(B, 64)}<span class="nm">${esc(B.name)}</span><span class="num small">${W.teamAvgOvr(S, B).toFixed(1)}</span></div>
+      <div class="side">${teamLogo(A, 64)}<span class="nm">${esc(A.name)}</span>${teamForm(S, A)}</div>
+      <div class="side"><span class="vs">VS</span><span class="badge">Bo${fx.bo}</span>${h2h(S, A, B)}</div>
+      <div class="side">${teamLogo(B, 64)}<span class="nm">${esc(B.name)}</span>${teamForm(S, B)}</div>
     </div><p class="small muted" style="margin:10px 0 0">${esc(fx.label)} · ${leagueName(A.league) === leagueName(B.league) ? leagueName(A.league) : 'Internacional'}</p>`;
+  }
+
+  // Cómo llega un equipo: posición en el split, últimos 5, puesto mundial, media y química
+  function teamForm(S, t) {
+    const L = S.comp && S.comp.split && S.comp.split.leagues[t.league];
+    const row = L ? Season.sortedTable(L).findIndex((r) => r.tid === t.id) : -1;
+    const rec = L && L.table[t.id];
+    const last = (t.last || []);
+    return `<div class="tform">
+      ${rec ? `<span class="small"><b class="num">${row + 1}º</b> · ${rec.w}V-${rec.l}D</span>` : ''}
+      <span class="last5">${last.length ? last.map((r) => `<i class="${r === 'V' ? 'w' : 'l'}">${r}</i>`).join('') : '<span class="small muted">Sin partidos</span>'}</span>
+      <span class="small muted">#${Season.worldRank(S, t.id)} mundial · media <b class="num" style="color:var(--bright)">${W.teamAvgOvr(S, t).toFixed(1)}</b> · química ${Math.round(t.roster[S.pl.role] === 'USER' ? (W.teamChem(S, t) + P.chemAvg(S)) / 2 : W.teamChem(S, t))}</span></div>`;
+  }
+  // Enfrentamientos de esta temporada entre los dos equipos
+  function h2h(S, A, B) {
+    let a = 0, b = 0;
+    const scan = (list) => (list || []).forEach((m) => { if (m && m.res && ((m.a === A.id && m.b === B.id) || (m.a === B.id && m.b === A.id))) { if (m.res.winner === A.id) a++; else b++; } });
+    const sp = S.comp && S.comp.split;
+    if (sp) Object.values(sp.leagues).forEach((L) => { L.sched.forEach(scan); if (L.po) L.po.rounds.forEach(scan); });
+    return a + b ? `<span class="small muted">Este año: ${a}-${b}</span>` : '';
   }
 
   function actionCard(S, a, left) {
@@ -516,7 +536,7 @@
         <p class="small" style="margin:10px 0">${st ? esc(st.desc) : ''}</p>
         <div class="attr"><span>Relación con el club</span>${bar(relV, 100, relV < 30 ? 'red' : 'green')}<span class="v">${Math.round(relV)}</span></div>
         <div class="attr"><span>Diferencia con el equipo</span><span class="small">Tu media frente a la de tus compañeros</span><span class="v ${st && st.diff >= 0 ? 'good' : 'bad'}">${st ? (st.diff >= 0 ? '+' : '') + st.diff.toFixed(1) : ''}</span></div>
-        <div class="row between" style="margin-top:12px"><span class="small muted">${req.ok ? `Te queda 1 petición de fichaje en ${S.year}.` : esc(req.why)}</span><button class="btn ${req.ok ? 'primary' : ''} sm" data-act="reqOpen" ${req.ok ? '' : 'disabled'}>Pedir un fichaje</button></div></div>
+        <div class="row between" style="margin-top:12px"><span class="small muted">${req.ok ? `Te quedan ${RC.EV.requestsLeft(S)} de ${RC.EV.requestsAllowed(S)} peticiones de fichaje en ${S.year}.` : esc(req.why)}</span><button class="btn ${req.ok ? 'primary' : ''} sm" data-act="reqOpen" ${req.ok ? '' : 'disabled'}>Pedir un fichaje</button></div></div>
       <div class="panel"><div class="panel-h"><h2>Plantilla y química</h2><span class="small">Química media <b class="num gold">${Math.round(P.chemAvg(S))}</b></span></div>${rosterMini(S, team)}
         <h3 style="margin:14px 0 6px">Tu química con cada compañero</h3>
         ${P.mates(S).map((pid) => { const p = S.world.players[pid]; const v = P.chemWith(S, pid); return `<div class="attr"><span>${esc(p ? p.name : '?')} <span class="small muted">${p ? C.ROLE_ES[p.role] : ''}</span></span>${bar(v, 100, v >= 60 ? 'green' : v < 30 ? 'red' : 'blue')}<span class="v">${Math.round(v)}</span></div>`; }).join('')}
@@ -711,6 +731,73 @@
     return `<div class="bk bk3">${rounds.map((ms, i) => `<div class="bk-col">${Array.from({ length: Math.max(ms.length, n[i] || 1) }, (_, j) => mcard(S, ms[j], names[i])).join('')}</div>`).join('')}</div>`;
   }
 
+  // ----- Patrimonio -----
+  function tabPatrimonio() {
+    const S = G.S, I = RC.INV;
+    const nw = I.netWorth(S);
+    const inv = S.pl.inv || { assets: {}, funds: {} };
+    const assetCard = (a) => {
+      const o = I.owned(S, a.id);
+      return `<div class="panel" style="background:var(--panel2)"><div class="panel-h"><h3>${a.name}</h3>${o ? '<span class="badge win">Tuyo</span>' : ''}</div>
+        <p class="small muted" style="margin:0 0 8px">${a.desc}</p>
+        <div class="kv"><div><small>${o ? 'Valor' : 'Precio'}</small><b>${U.money(o ? o.value : a.price)}</b></div><div><small>Ingreso / semana</small><b>${a.vol ? '≈ ' : ''}${U.money(o ? I.assetIncome(S, a) : a.income)}</b></div></div>
+        <div class="row" style="margin-top:10px">${o ? `<button class="btn sm danger" data-act="invSell" data-v="${a.id}">Vender (${U.money(o.value * 0.95)})</button>` : `<button class="btn sm ${S.pl.money >= a.price ? 'primary' : ''}" data-act="invBuy" data-v="${a.id}" ${S.pl.money >= a.price ? '' : 'disabled'}>Comprar</button>`}</div></div>`;
+    };
+    const fundCard = (f) => {
+      const x = inv.funds[f.id];
+      const gain = x ? x.value - x.invested : 0;
+      return `<div class="panel" style="background:var(--panel2)"><h3>${f.name}</h3><p class="small muted" style="margin:6px 0 8px">${f.desc}</p>
+        ${x ? `<div class="kv"><div><small>Valor</small><b>${U.money(x.value)}</b></div><div><small>Resultado</small><b class="${gain >= 0 ? 'good' : 'bad'}">${gain >= 0 ? '+' : '−'}${U.money(Math.abs(gain))}</b></div></div>` : ''}
+        <div class="row" style="margin-top:10px"><input class="input" type="number" min="1000" step="1000" id="dep-${f.id}" value="${Math.max(1000, Math.round(S.pl.money * 0.1 / 1000) * 1000)}" style="width:140px"><button class="btn sm blue" data-act="invDep" data-v="${f.id}">Invertir</button>${x ? `<button class="btn sm" data-act="invWd" data-v="${f.id}">Retirar todo</button>` : ''}</div></div>`;
+    };
+    return `<div class="stack">
+      <div class="panel"><div class="panel-h"><h2>Tu patrimonio</h2><span class="ovr" style="min-width:auto;padding:0 12px;font-size:18px">${U.money(nw.total)}</span></div>
+        <div class="kv"><div><small>Dinero</small><b>${U.money(nw.cash)}</b></div><div><small>Inmuebles y negocios</small><b>${U.money(nw.assets)}</b></div><div><small>Fondos</small><b>${U.money(nw.funds)}</b></div><div><small>Club</small><b>${U.money(nw.club)}</b></div></div>
+        <p class="small muted" style="margin:10px 0 0">Los alquileres y los negocios te pagan cada semana. Los fondos suben y bajan con el mercado. Con mucho dinero puedes comprar un club entero.</p></div>
+      ${clubPanel(S)}
+      <h2 class="sec">Inmuebles</h2><div class="grid g3">${I.ASSETS.filter((a) => a.kind === 'inmueble').map(assetCard).join('')}</div>
+      <h2 class="sec">Negocios</h2><div class="grid g3">${I.ASSETS.filter((a) => a.kind === 'negocio').map(assetCard).join('')}</div>
+      <h2 class="sec">Fondos de inversión</h2><div class="grid g3">${I.FUNDS.map(fundCard).join('')}</div>
+    </div>`;
+  }
+
+  function clubPanel(S) {
+    const I = RC.INV, c = S.club;
+    if (!c) {
+      const lg = G.buyLeague || 'LES';
+      const teams = W.leagueTeams(S, lg).map((t) => ({ t, price: I.teamPrice(S, t) })).sort((a, b) => a.price - b.price);
+      return `<div class="panel"><div class="panel-h"><h2>Comprar un club</h2><select class="input" id="buy-lg" data-bind="buyLeague">${C.LEAGUE_ORDER.map((x) => `<option value="${x}" ${x === lg ? 'selected' : ''}>${esc(C.LEAGUES[x].full)}</option>`).join('')}</select></div>
+        <p class="small muted" style="margin:0 0 10px">Como dueño eliges en qué invertir, fichas jugadores con la caja del club y te llevas sus beneficios. Si compras el club en el que juegas, mejor todavía.</p>
+        <div class="tbl-wrap"><table><tbody>${teams.map((x) => `<tr class="${x.t.id === S.pl.teamId ? 'me' : ''}"><td>${teamLink(x.t, 26)}</td><td class="small muted">#${Season.worldRank(S, x.t.id)} mundial</td><td class="r num">${U.money(x.price)}</td><td class="r"><button class="btn sm ${S.pl.money >= x.price ? 'primary' : ''}" data-act="clubBuyAsk" data-v="${x.t.id}" ${S.pl.money >= x.price ? '' : 'disabled'}>Comprar</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    }
+    const t = S.world.teams[c.teamId];
+    const w = I.clubWeekly(S);
+    const role = G.clubRole || C.ROLES.find((r) => t.roster[r] !== 'USER');
+    G.clubCands = G.clubCands && G.clubCands.role === role ? G.clubCands : { role, list: t.roster[role] === 'USER' ? [] : I.clubCandidates(S, role).map((p) => p.id) };
+    return `<div class="panel" style="border-color:var(--gold-d)"><div class="panel-h"><h2>Tu club</h2><button class="btn sm danger" data-act="clubSell">Vender el club</button></div>
+      <div class="row" style="gap:14px">${teamLogo(t, 64)}<div><h3 style="font-size:20px">${esc(t.name)}</h3><span class="small muted">${esc(C.LEAGUES[t.league].full)} · #${Season.worldRank(S, t.id)} mundial · valor ${U.money(I.teamPrice(S, t))}</span></div></div>
+      <div class="kv" style="margin-top:12px"><div><small>Caja del club</small><b class="${c.budget >= 0 ? '' : 'bad'}">${U.money(c.budget)}</b></div><div><small>Ingresos / semana</small><b class="good">${U.money(w.income)}</b></div><div><small>Gastos / semana</small><b class="bad">${U.money(w.costs)}</b></div><div><small>Beneficio acumulado</small><b>${U.money(c.profit)}</b></div></div>
+      <div class="row" style="margin-top:12px"><input class="input" type="number" min="10000" step="10000" id="club-amt" value="100000" style="width:150px"><button class="btn sm blue" data-act="clubMove" data-v="in">Meter en el club</button><button class="btn sm" data-act="clubMove" data-v="out">Sacar del club</button></div>
+      <div class="grid g2" style="margin-top:14px">
+        <div><h3>Instalaciones</h3><p class="small muted" style="margin:4px 0">${esc(I.FACILITY[c.facility])} (${c.facility}/5). Mejoran el rendimiento y el desarrollo de los jugadores.</p>${c.facility < 5 ? `<button class="btn sm" data-act="clubUp" data-v="facility">Mejorar · ${U.money(I.facilityCost(c))}</button>` : '<span class="badge gold">Máximo</span>'}</div>
+        <div><h3>Cuerpo técnico</h3><p class="small muted" style="margin:4px 0">${esc(I.COACH[c.coach])} (${c.coach}/3). Da un extra al equipo en cada partido.</p>${c.coach < 3 ? `<button class="btn sm" data-act="clubUp" data-v="coach">Mejorar · ${U.money(I.coachCost(c))}</button>` : '<span class="badge gold">Máximo</span>'}</div>
+      </div>
+      <h3 style="margin:16px 0 8px">Fichar jugadores</h3>
+      <div class="seg sm">${C.ROLES.map((r) => `<button class="seg-b ${r === role ? 'on' : ''}" data-act="clubRole" data-v="${r}" ${t.roster[r] === 'USER' ? 'disabled' : ''}>${C.ROLE_ES[r]}</button>`).join('')}</div>
+      ${rosterMini(S, t)}
+      <div class="stack" style="gap:6px;margin-top:10px">${G.clubCands.list.map((pid) => { const p = S.world.players[pid]; if (!p) return ''; const pt = p.team ? S.world.teams[p.team] : null; return `<div class="opt-btn" style="cursor:default"><span class="team-cell">${pt ? teamLogo(pt, 24) : ''}<span><b>${esc(p.name)}</b> <span class="small muted">${p.age} años${pt ? ' · ' + esc(pt.short) + ' (' + esc(C.LEAGUES[pt.league].name) + ')' : ' · libre'}</span></span></span><span class="row"><span class="ovr sm">${W.ovr(p).toFixed(0)}</span><button class="btn sm primary" data-act="clubSign" data-v="${p.id}">Fichar · ${U.money(I.transferFee(S, p))}</button></span></div>`; }).join('') || '<p class="small muted">No hay jugadores mejores disponibles para ese puesto.</p>'}</div>
+    </div>`;
+  }
+
+  function clubBuyModal(tid) {
+    return () => {
+      const S = G.S, t = S.world.teams[tid], price = RC.INV.teamPrice(S, t);
+      return `<div class="row" style="gap:12px">${teamLogo(t, 56)}<div><h2>Comprar ${esc(t.name)}</h2><span class="small muted">${esc(C.LEAGUES[t.league].full)}</span></div></div>
+        <p>Pagarás <b class="gold">${U.money(price)}</b>. El club arranca con una caja de ${U.money(price * 0.05)}.</p>
+        <div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn primary" data-act="clubBuy" data-v="${tid}">Comprar el club</button></div>`;
+    };
+  }
+
   // ----- Mensajes -----
   const FROM_ICON = { family: 'Familia', press: 'Prensa', brand: 'Marca', club: 'Club', player: 'Jugador', system: 'Aviso' };
   function tabMensajes() {
@@ -724,6 +811,7 @@
     const hintCls = (h) => (/Arriesg|Muy/.test(h) ? 'loss' : /Seguro/.test(h) ? 'win' : /Minijuego/.test(h) ? 'gold' : 'blue');
     const detail = `<div class="msg-head">${fromLogo(sel)}<div><h3>${esc(sel.title)}</h3><span class="small muted">${esc(sel.from ? sel.from.name : '')} · ${FROM_ICON[sel.from && sel.from.kind] || ''} · ${esc(sel.when)}</span></div></div>
       <p class="msg-text">${esc(sel.text)}</p>
+      ${sel.skin ? (S.pl.skinPending ? '<button class="btn primary" data-act="skinOpen">Elegir campeón de la skin</button>' : `<div class="alert">Skin elegida: ${esc((S.pl.skins || []).map((k) => D.champName(k.champ) + ' (' + k.year + ')').join(', '))}</div>`) : ''}
       ${sel.options ? (sel.resolved
         ? `<div class="alert ${sel.auto ? 'red' : ''}"><b>${sel.auto ? 'Se eligió por ti' : 'Elegiste'}:</b> ${esc(sel.options[sel.choice].label)}<br>${esc(sel.answer || '')}</div>`
         : `<div class="stack" style="gap:8px">${sel.options.map((o, i) => `<button class="opt-btn" data-act="decide" data-v="${sel.id}" data-i="${i}"><span>${esc(o.label)}</span><span class="badge ${hintCls(o.hint || '')}">${esc(o.hint || '')}</span></button>`).join('')}</div>
@@ -819,7 +907,7 @@
       const rank = L ? Season.sortedTable(L).findIndex((r) => r.tid === tid) + 1 : 0;
       const mine = t.id === S.pl.teamId;
       const w = mine ? null : P.wantsYou(S, t);
-      return `<div class="row" style="gap:14px">${teamLogo(t, 64)}<div style="min-width:0"><h2>${esc(t.name)}</h2><span class="small muted">${esc(C.LEAGUES[t.league].full)} · media ${W.teamAvgOvr(S, t).toFixed(1)} · química ${Math.round(W.teamChem(S, t))}${rank ? ` · ${rank}º en el split` : ''}</span>${academyLine(S, t)}</div></div>
+      return `<div class="row" style="gap:14px">${teamLogo(t, 64)}<div style="min-width:0"><h2>${esc(t.name)}</h2><span class="small muted">${esc(C.LEAGUES[t.league].full)} · media ${W.teamAvgOvr(S, t).toFixed(1)} · química ${Math.round(W.teamChem(S, t))}${rank ? ` · ${rank}º en el split` : ''} · #${Season.worldRank(S, t.id)} mundial (${Season.elo(S, t)} pts)</span><span class="last5" style="margin-top:4px">${(t.last || []).map((r) => `<i class="${r === 'V' ? 'w' : 'l'}">${r}</i>`).join('')}</span>${academyLine(S, t)}</div></div>
         <div style="margin-top:14px">${rosterRows(S, t, false)}</div>
         ${mine ? '' : `<p class="small ${w.ok ? 'good' : 'muted'}" style="margin:12px 0 0">${w.ok ? 'Cumples lo que buscan para tu puesto: puedes ofrecerte cuando quieras.' : esc(w.why)}</p>`}
         <div class="row" style="justify-content:flex-end;margin-top:12px">${mine ? '' : `<button class="btn blue" data-act="offerSelfT" data-v="${t.id}">Ofrecerme a ${esc(t.short)}</button>`}<button class="btn" data-act="closeModal">Cerrar</button></div>`;
@@ -833,14 +921,18 @@
     const list = all.filter((p) => role === 'all' || p.role === role).sort((a, b) => b.ovr - a.ovr);
     const myPos = list.findIndex((p) => p.user) + 1;
     const top = list.slice(0, 25);
-    const teams = Object.values(S.world.teams).map((t) => ({ t, o: W.teamAvgOvr(S, t) })).sort((a, b) => b.o - a.o).slice(0, 20);
+    const pr = Season.powerRanking(S);
+    const teams = pr.slice(0, 25);
+    const myRank = S.pl.teamId ? pr.findIndex((x) => x.t.id === S.pl.teamId) : -1;
     const row = (p, i) => { const t = S.world.teams[p.team]; return `<tr class="${p.user ? 'me' : ''}"><td class="num">${i + 1}</td><td><b style="color:var(--bright)">${esc(p.name)}</b></td><td class="small">${C.ROLE_ES[p.role]}</td><td>${t ? `<button class="team-cell tlink" data-act="team" data-v="${t.id}">${teamLogo(t, 22)}<span class="small">${esc(t.short)} · ${esc(C.LEAGUES[t.league].name)}</span></button>` : '<span class="muted">Libre</span>'}</td><td class="r num">${p.age}</td><td class="r"><span class="ovr sm">${p.ovr.toFixed(0)}</span></td><td class="r">${p.user || p.team === S.pl.teamId ? '' : `<button class="btn sm" data-act="talk" data-v="${p.id}">Hablar</button>`}</td></tr>`; };
     return `<div class="grid g2" style="align-items:start">
       <div class="panel"><div class="panel-h"><h2>Mejores jugadores</h2><div class="seg sm">${[['all', 'Todos']].concat(C.ROLES.map((r) => [r, C.ROLE_ES[r]])).map(([id, n]) => `<button class="seg-b ${role === id ? 'on' : ''}" data-act="mundoRole" data-v="${id}">${n}</button>`).join('')}</div></div>
         <p class="small" style="margin:0 0 10px">Tu posición: <b class="gold num">${myPos}º</b> de ${list.length}${role === 'all' ? '' : ' en tu rol'}.</p>
         <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Jugador</th><th>Rol</th><th>Equipo</th><th class="r">Edad</th><th class="r">Media</th><th></th></tr></thead><tbody>${top.map(row).join('')}${myPos > 25 ? `<tr><td colspan="7" class="c muted">…</td></tr>${row(me, myPos - 1)}` : ''}</tbody></table></div></div>
-      <div class="panel"><div class="panel-h"><h2>Power ranking</h2><span class="small muted">Media de la plantilla</span></div>
-        <div class="tbl-wrap"><table><tbody>${teams.map((x, i) => `<tr class="${x.t.id === S.pl.teamId ? 'me' : ''}"><td class="num">${i + 1}</td><td>${teamLink(x.t, 26)}</td><td class="small muted">${esc(C.LEAGUES[x.t.league].name)}</td><td class="r num">${x.o.toFixed(1)}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="panel"><div class="panel-h"><h2>Global Power Ranking</h2><span class="small muted">Puntos por resultados, como el ranking oficial</span></div>
+        ${myRank >= 0 ? `<p class="small" style="margin:0 0 10px">Tu equipo: <b class="gold num">${myRank + 1}º</b> del mundo.</p>` : ''}
+        <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Equipo</th><th>Liga</th><th class="r">Puntos</th><th class="r">Split</th><th class="r hide-s">Forma</th></tr></thead><tbody>${teams.map((x, i) => `<tr class="${x.t.id === S.pl.teamId ? 'me' : ''}"><td class="num">${i + 1}</td><td>${teamLink(x.t, 24)}</td><td class="small muted">${esc(C.LEAGUES[x.t.league].name)}</td><td class="r num">${x.elo}</td><td class="r num ${x.d > 0 ? 'good' : x.d < 0 ? 'bad' : 'muted'}">${x.d > 0 ? '+' : ''}${x.d}</td><td class="r hide-s"><span class="last5">${(x.t.last || []).map((r) => `<i class="${r === 'V' ? 'w' : 'l'}">${r}</i>`).join('')}</span></td></tr>`).join('')}${myRank >= 25 ? `<tr><td colspan="6" class="c muted">…</td></tr><tr class="me"><td class="num">${myRank + 1}</td><td>${teamLink(pr[myRank].t, 24)}</td><td class="small muted">${esc(C.LEAGUES[pr[myRank].t.league].name)}</td><td class="r num">${pr[myRank].elo}</td><td class="r num">${pr[myRank].d}</td><td class="hide-s"></td></tr>` : ''}</tbody></table></div>
+        <p class="small muted" style="margin:8px 0 0">Ganar suma puntos y perder los resta, más cuanto mejor es el rival. Los partidos internacionales valen más.</p></div>
     </div>`;
   }
 
@@ -1096,6 +1188,20 @@
       }
       doAdvance();
     },
+    skinOpen: () => { G.modal = skinModal; RC.render(); },
+    skinPick: (d) => { G.modal = null; after(P.chooseSkin(G.S, d.v)); },
+    invBuy: (d) => after(RC.INV.buy(G.S, d.v)),
+    invSell: (d) => after(RC.INV.sell(G.S, d.v)),
+    invDep: (d) => { const el = document.getElementById('dep-' + d.v); after(RC.INV.deposit(G.S, d.v, el ? +el.value : 0)); },
+    invWd: (d) => after(RC.INV.withdraw(G.S, d.v)),
+    clubBuyAsk: (d) => { G.modal = clubBuyModal(d.v); RC.render(); },
+    clubBuy: (d) => { G.modal = null; after(RC.INV.buyClub(G.S, d.v)); },
+    clubSell: () => { G.modal = () => `<h2>¿Vender tu club?</h2><p>Recibirás su valor de mercado más la caja del club.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">Cancelar</button><button class="btn danger" data-act="clubSellYes">Vender</button></div>`; RC.render(); },
+    clubSellYes: () => { G.modal = null; after(RC.INV.sellClub(G.S)); },
+    clubUp: (d) => after(RC.INV.clubUpgrade(G.S, d.v)),
+    clubMove: (d) => { const el = document.getElementById('club-amt'); const v = el ? +el.value : 0; after(RC.INV.clubMove(G.S, d.v === 'in' ? v : -v)); },
+    clubRole: (d) => { G.clubRole = d.v; G.clubCands = null; RC.render(); },
+    clubSign: (d) => { G.clubCands = null; after(RC.INV.clubSign(G.S, d.v)); },
     ffOpen: () => { G.modal = ffModal; RC.render(); },
     ffPlan: (d) => { G.S.pl.ffPlan = d.v; RC.render(); },
     ffGo: (d) => { G.modal = null; runFastForward(d.v); },
@@ -1252,12 +1358,21 @@
     const team = P.team(S);
     const cur = S.world.players[team.roster[role]];
     const st = RC.EV.status(S);
-    return `<h2>Pedir un fichaje</h2><p class="small muted" style="margin:4px 0 12px">Solo puedes hacer una petición por temporada. Como ${st.name.toLowerCase()}, el club ${st.w >= 0.8 ? 'casi siempre te hará caso' : st.w >= 0.5 ? 'suele hacerte caso' : 'rara vez te hará caso'}.</p>
+    return `<h2>Pedir un fichaje</h2><p class="small muted" style="margin:4px 0 12px">Peticiones por temporada: 3 como jugador franquicia, 2 como capitán y 1 en el resto de casos. Te quedan ${RC.EV.requestsLeft(S)}. Como ${st.name.toLowerCase()}, el club ${st.w >= 0.8 ? 'casi siempre te hará caso' : st.w >= 0.5 ? 'suele hacerte caso' : 'rara vez te hará caso'}.</p>
       <div class="seg sm">${C.ROLES.filter((r) => r !== S.pl.role).map((r) => `<button class="seg-b ${r === role ? 'on' : ''}" data-act="reqRole" data-v="${r}">${C.ROLE_ES[r]}</button>`).join('')}</div>
       <p class="small">Ahora mismo: <b style="color:var(--bright)">${cur ? esc(cur.name) : '—'}</b> ${cur ? `<span class="num muted">${W.ovr(cur).toFixed(0)}</span>` : ''}</p>
       <div class="stack" style="gap:8px">${G.reqCands[role].length ? G.reqCands[role].map((c) => { const p = S.world.players[c.pid]; const t = p.team ? S.world.teams[p.team] : null;
         return `<button class="opt-btn" data-act="reqDo" data-v="${p.id}"><span class="team-cell">${t ? teamLogo(t, 26) : ''}<span><b>${esc(p.name)}</b> <span class="small muted">${p.age} años${t ? ' · ' + esc(t.short) + ' (' + esc(C.LEAGUES[t.league].name) + ')' : ' · libre'}</span></span></span><span class="row">${c.interested ? '<span class="badge win">Ya dijo que sí</span>' : ''}<span class="ovr sm">${W.ovr(p).toFixed(0)}</span></span></button>`; }).join('') : '<p class="muted">El club no encuentra a nadie mejor que pueda pagar para ese puesto.</p>'}</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="closeModal">Cancelar</button></div>`;
+  }
+
+  function skinModal() {
+    const S = G.S;
+    const played = Object.entries(S.pl.stats.champs).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+    const list = [...new Set(played.concat(S.pl.pool))].slice(0, 24);
+    return `<h2>Skin de campeón del mundo ${S.pl.skinPending}</h2><p class="small muted">Elige el campeón. Tendrá tu skin conmemorativa para siempre (+5 de maestría y muchos seguidores).</p>
+      <div class="champ-grid" style="margin-top:10px">${list.map((c) => `<button class="cg" data-act="skinPick" data-v="${c}">${champImg(c, 56)}<span>${esc(D.champName(c))}</span><span class="small muted">${S.pl.stats.champs[c] || 0} part.</span></button>`).join('')}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="closeModal">Más tarde</button></div>`;
   }
 
   // ---------- Carta de carrera ----------
@@ -1458,6 +1573,7 @@
       if (b === 'marketLeague') G.marketLeague = el.value;
       if (b === 'impSlot') { G.impSlot = +el.value; return; }
       if (b === 'teamsLeague') G.teamsLeague = el.value;
+      if (b === 'buyLeague') G.buyLeague = el.value;
       RC.render();
     });
     document.addEventListener('change', (ev) => {

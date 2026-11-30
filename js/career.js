@@ -251,7 +251,7 @@
     let gear = 1 + 0.03 * P.gearLevel(S, 'pc');
     for (const it of C.GEAR) if (it.boost[attr]) gear += it.boost[attr] * P.gearLevel(S, it.id);
     g *= gear;
-    g *= 1 + P.staffEff(S, 'coach') + (S.pl.sede ? 0.1 : 0);
+    g *= 1 + P.staffEff(S, 'coach') + (S.pl.sede ? 0.1 : 0) + (RC.INV ? RC.INV.trainBonus(S) : 0);
     if (attr === 'mentalidad') g *= 1 + P.staffEff(S, 'psico');
     if (attr === 'macro' || attr === 'vision') g *= 1 + P.staffEff(S, 'analista');
     const em = pl.energy >= 40 ? 1 : 0.5 + pl.energy / 80;
@@ -517,6 +517,8 @@
     }
     pl.history.push({ year: S.year, text: `${nm}: ${txt}.` });
     if (id === 'worlds' && place === 1) {
+      pl.skinPending = S.year;
+      if (RC.EV) RC.EV.msg(S, { skin: true, from: { name: 'Riot Games', kind: 'system' }, title: '¡Tienes skin de campeón del mundo!', text: `Como campeón de las Worlds ${S.year}, Riot hará una skin conmemorativa. Elige el campeón.` });
       const st = pl.stats.seasons[`${S.year} Worlds`];
       if (st && st.g && st.r / st.g >= 7.4 && U.chance(0.5)) {
         pl.awards.push({ year: S.year, name: `MVP de las Worlds ${S.year}` });
@@ -716,6 +718,10 @@
     }
     const weeks = S.amateur ? 4 : 1;
     for (const sp of pl.sponsors) items.push({ label: 'Patrocinio · ' + sp.name, amount: sp.pay * weeks * (pl.streams >= 3 ? 1.1 : 1) });
+    if (RC.INV && !S.amateur) {
+      const rent = U.sum(RC.INV.ASSETS.filter((a) => RC.INV.owned(S, a.id)).map((a) => RC.INV.assetIncome(S, a)));
+      if (rent) items.push({ label: 'Inmuebles y negocios (aprox.)', amount: rent });
+    }
     for (const id of Object.keys(pl.staff)) {
       const st = C.STAFF.find((x) => x.id === id);
       items.push({ label: `${st.name} (${C.STAFF_TIERS[P.staffTier(S, id) - 1]})`, amount: -P.staffCost(S, id) });
@@ -838,6 +844,7 @@
     pl.money += income - costs;
     pl.earned += income;
     report.income = income; report.costs = costs;
+    if (RC.INV) { const iv = RC.INV.weekly(S, f); report.income += iv.income; report.events.push(...iv.events); }
     if (pl.money < 0) {
       const fired = Object.keys(pl.staff);
       if (fired.length) {
@@ -942,6 +949,7 @@
       }
       report.events.push(`Con ${pl.age} años tus reflejos empiezan a bajar.`);
     }
+    if (RC.INV) RC.INV.yearEnd(S);
     const wn = W.yearEnd(S);
     wn.slice(0, 6).forEach((t) => report.headlines.push(t));
     S.comp = null;
@@ -961,8 +969,39 @@
     P.saveHallOfFame(S);
   }
 
+  // ---------- Skins de campeón del mundo ----------
+  P.chooseSkin = function (S, champ) {
+    const pl = S.pl;
+    if (!pl.skinPending) return { ok: false, msg: 'No tienes ninguna skin pendiente.' };
+    pl.skins = (pl.skins || []).concat([{ year: pl.skinPending, champ }]);
+    pl.mastery[champ] = Math.min(100, P.mastery(S, champ) + 5);
+    const f = Math.round(50000 + pl.fans * 0.05);
+    pl.fans += f;
+    pl.history.push({ year: pl.skinPending, text: `Skin de campeón del mundo con ${RC.D.champName(champ)}.` });
+    pl.skinPending = null;
+    news(S, `Riot presenta tu skin de campeón del mundo: ${RC.D.champName(champ)}. +${U.num(f)} seguidores.`, 'good');
+    return { ok: true, msg: `Skin de ${RC.D.champName(champ)} confirmada.` };
+  };
+
+  // Golden Road: en una misma temporada, los 3 splits de tu liga + MSI + Worlds (perfecto: también First Stand y EWC)
+  P.goldenRoad = function (S, perfect) {
+    const byYear = {};
+    for (const t of S.pl.titles) (byYear[t.year] = byYear[t.year] || []).push(t.name);
+    return Object.values(byYear).some((names) => {
+      const intl = (pre) => names.some((n) => n.startsWith(pre));
+      const league = names.filter((n) => !/^(Worlds|MSI|First Stand|Esports World Cup|EMEA Masters)/.test(n)).length;
+      return league >= 3 && intl('MSI') && intl('Worlds') && (!perfect || (intl('First Stand') && intl('Esports World Cup')));
+    });
+  };
+
   // ---------- Logros ----------
   const ACH_TEST = {
+    golden: (S) => P.goldenRoad(S, false),
+    golden_perfect: (S) => P.goldenRoad(S, true),
+    owner: (S) => !!S.club,
+    owner_player: (S) => !!S.club && S.club.teamId === S.pl.teamId,
+    investor: (S) => !!RC.INV && RC.INV.netWorth(S).total >= 10000000,
+    skin: (S) => (S.pl.skins || []).length > 0,
     pro: (S) => !S.amateur && !!S.pl.teamId,
     prodigy: (S) => !S.amateur && !!S.pl.teamId && S.pl.age <= 15,
     win1: (S) => S.pl.stats.career.w > 0,

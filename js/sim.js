@@ -42,6 +42,7 @@
       const tc = W.teamChem(S, T);
       const chem = userIn === side ? (tc + RC.P.chemAvg(S)) / 2 : tc;
       e += ((chem - 50) / 50) * (userIn === side ? 1.5 : 1);
+      if (RC.INV) e += RC.INV.teamBonus(S, T.id);
       return e;
     };
     const diff = eff(A, 'A') - eff(B, 'B') + U.gauss() * 1.3;

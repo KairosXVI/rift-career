@@ -474,3 +474,10 @@ h2.sec { margin: 22px 0 10px; }
 .card-img { display: block; width: 100%; max-width: 460px; margin: 10px auto; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
 .hist-kv { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .hist-kv .team-cell span { color: var(--bright); font-weight: 600; font-size: 13px; }
+
+/* ---------- Forma de los equipos y patrimonio ---------- */
+.tform { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.last5 { display: inline-flex; gap: 3px; }
+.last5 i { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 2px; font-style: normal; font-size: 10px; font-weight: 800; color: #0A111C; }
+.last5 i.w { background: var(--win); }
+.last5 i.l { background: var(--loss); }
