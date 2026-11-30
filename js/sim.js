@@ -172,6 +172,7 @@
       const g = Sim.playGame(S, A, B, cp);
       if (g.aWins) sa++; else sb++;
       if (g.line) { if (cp != null) { g.line.clutch = true; clutch.won = g.line.win; } games.push(g.line); }
+      g.board.aWins = g.aWins;
       boards.push(g.board);
     }
     if (clutch) delete S.pl.clutch;

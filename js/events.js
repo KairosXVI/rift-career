@@ -48,7 +48,7 @@
     const box = EV.inbox(S);
     const full = Object.assign({ id: U.uid(), clock: S.clock || 0, when: nowText(S), read: false, resolved: false }, m);
     box.unshift(full);
-    if (box.length > 60) box.length = 60;
+    if (box.length > 40) { const keep = box.filter((m) => m.options && !m.resolved); box.length = 40; keep.forEach((m) => { if (!box.includes(m)) box.push(m); }); }
     return full;
   };
 
@@ -305,6 +305,20 @@
         return `Le dices a ${d.name} que ahora no.`;
       },
     },
+    // Un club quiere comprar a un jugador de tu club
+    club_offer: {
+      apply: (S, d, i) => {
+        const p = S.world.players[d.pid];
+        if (!S.club || !p || p.team !== S.club.teamId) return 'La oferta ya no es posible.';
+        if (i === 0) return RC.INV.sellTo(S, d.pid, d.buyer, d.price).msg;
+        if (i === 1) { if (U.chance(0.5)) return RC.INV.sellTo(S, d.pid, d.buyer, Math.round(d.price * 1.3)).msg; return 'No aceptan pagar más y retiran la oferta.'; }
+        return `${p.name} se queda en el club.`;
+      },
+    },
+    // Propuesta de inversión
+    venture: {
+      apply: (S, d, i) => (i === 0 ? RC.INV.startVenture(S, d, 1) : i === 1 ? RC.INV.startVenture(S, d, 0.5) : 'Rechazas la propuesta.'),
+    },
     // El club te consulta un fichaje
     club_consult: {
       apply: (S, d, i) => {
@@ -467,7 +481,7 @@
     const cur = S.world.players[team.roster[role]];
     const curO = cur ? W.ovr(cur) : 60;
     const interested = (S.pl.interested || []).map((x) => S.world.players[x.pid]).filter((p) => p && p.role === role && p.team !== team.id);
-    const pool = Object.values(S.world.players).filter((p) => p.role === role && p.team !== team.id && !interested.includes(p)).map((p) => {
+    const pool = Object.values(S.world.players).filter((p) => p.role === role && p.team !== team.id && !p.youthOf && !interested.includes(p)).map((p) => {
       const t = p.team ? S.world.teams[p.team] : null;
       return { p, o: W.ovr(p), tier: t ? C.LEAGUES[t.league].tier : 9 };
     }).filter((x) => x.o > curO + 0.5 && x.o <= L.req + 9 && (x.tier >= L.tier || x.o < curO + 4));

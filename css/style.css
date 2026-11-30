@@ -481,3 +481,5 @@ h2.sec { margin: 22px 0 10px; }
 .last5 i { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 2px; font-style: normal; font-size: 10px; font-weight: 800; color: #0A111C; }
 .last5 i.w { background: var(--win); }
 .last5 i.l { background: var(--loss); }
+.subnav { margin-bottom: 18px; }
+.dot-in { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--loss); vertical-align: middle; }

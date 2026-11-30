@@ -98,7 +98,7 @@
 
   function news(S, text, kind = '') {
     S.news.unshift({ when: RC.Season.turnDate(S).text, text, kind });
-    if (S.news.length > 80) S.news.length = 80;
+    if (S.news.length > 60) S.news.length = 60;
   }
   P.news = news;
 
@@ -175,7 +175,7 @@
   function fillSlot(S, team) {
     const role = S.pl.role;
     const L = C.LEAGUES[team.league];
-    const fa = Object.values(S.world.players).filter((p) => !p.team && p.role === role).sort((a, b) => W.ovr(b) - W.ovr(a))[0];
+    const fa = Object.values(S.world.players).filter((p) => !p.team && !p.youthOf && p.role === role).sort((a, b) => W.ovr(b) - W.ovr(a))[0];
     const p = fa && W.ovr(fa) >= L.req - 6 ? fa : W.newRookie(S.world, role, team.league);
     p.team = team.id;
     team.roster[role] = p.id;
@@ -949,11 +949,12 @@
       }
       report.events.push(`Con ${pl.age} años tus reflejos empiezan a bajar.`);
     }
-    if (RC.INV) RC.INV.yearEnd(S);
+    if (RC.INV) report.events.push(...RC.INV.yearEnd(S));
     const wn = W.yearEnd(S);
     wn.slice(0, 6).forEach((t) => report.headlines.push(t));
     S.comp = null;
     RC.Season.newComp(S);
+    if (RC.INV) RC.INV.yearStart(S);
     // Las ofertas viejas caducan con el cambio de año
     S.offers = S.offers.filter((o) => !o.renewal);
     S.offers.forEach((o) => (o.expires -= S.cal.length));

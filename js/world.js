@@ -121,7 +121,7 @@
   W.tickForm = function (S) {
     for (const p of Object.values(S.world.players)) {
       if (!p.team) continue;
-      p.form = U.clamp(p.form * 0.85 + U.gauss() * 0.6, -3, 3);
+      p.form = Math.round(U.clamp(p.form * 0.85 + U.gauss() * 0.6, -3, 3) * 100) / 100;
     }
   };
 
@@ -130,7 +130,7 @@
     const world = S.world;
     const news = [];
     for (const p of Object.values(world.players)) {
-      p.peak = Math.max(p.peak || 0, W.ovr(p));
+      p.peak = U.round1(Math.max(p.peak || 0, W.ovr(p)));
       p.age += 1;
       let d;
       if (p.age <= 20) d = U.rand(1, 4) * (p.talent || 1);
@@ -158,7 +158,7 @@
         if ((p.titles || 0) >= 4 || (p.worldsT || 0) >= 1 || (p.peak || 0) >= 93) {
           world.legends = world.legends || [];
           const team = p.team ? world.teams[p.team] : null;
-          world.legends.push({ name: p.name, role: p.role, peak: Math.round(p.peak || W.ovr(p)), titles: p.titles || 0, worlds: p.worldsT || 0, msi: p.msiT || 0, retired: S.year, age: p.age, team: team ? team.name : '' });
+          world.legends.push({ name: p.name, role: p.role, peak: Math.round(p.peak || W.ovr(p)), titles: p.titles || 0, worlds: p.worldsT || 0, msi: p.msiT || 0, mvps: p.mvps || 0, car: p.car || null, retired: S.year, age: p.age, team: team ? team.name : '' });
           if (world.legends.length > 80) world.legends.sort((a, b) => b.worlds - a.worlds || b.titles - a.titles).length = 80;
         }
         delete world.players[p.id];
@@ -178,7 +178,7 @@
           if (cur && (moves > 60 || !U.chance(0.35))) continue;
           let best = null, bestO = curO + 2.5;
           for (const p of Object.values(world.players)) {
-            if (p.role !== role || p.age > 28) continue;
+            if (p.role !== role || p.age > 28 || p.youthOf) continue;
             const pt = p.team ? world.teams[p.team] : null;
             if (pt && (C.LEAGUES[pt.league].tier <= L.tier)) continue;
             if (pt && pt.roster[role] === 'USER') continue;
@@ -198,7 +198,7 @@
             if (L.tier <= 2 && W.ovr(best) >= 84) news.push(`${team.name} ficha a ${best.name} (${C.ROLE_ES[role]}).`);
           } else if (!cur) {
             // hueco: agente libre o rookie
-            const fa = Object.values(world.players).filter((p) => !p.team && p.role === role).sort((a, b) => W.ovr(b) - W.ovr(a))[0];
+            const fa = Object.values(world.players).filter((p) => !p.team && !p.youthOf && p.role === role).sort((a, b) => W.ovr(b) - W.ovr(a))[0];
             const p = fa && W.ovr(fa) >= L.req - 6 ? fa : W.newRookie(world, role, lg);
             p.team = team.id;
             team.roster[role] = p.id;
@@ -217,11 +217,11 @@
       }
     }
     // Limpia agentes libres antiguos para no inflar la partida guardada
-    const fas = Object.values(world.players).filter((p) => !p.team);
+    const fas = Object.values(world.players).filter((p) => !p.team && !p.youthOf);
     if (fas.length > 250) {
       fas.sort((a, b) => W.ovr(a) - W.ovr(b)).slice(0, fas.length - 250).forEach((p) => delete world.players[p.id]);
     }
-    if (world.retired.length > 300) world.retired = world.retired.slice(-300);
+    if (world.retired.length > 100) world.retired = world.retired.slice(-100);
     // Recalibra el nivel global para que el mundo no se debilite con los años
     if (world.target) {
       const gap = world.target - W.topMean(world);

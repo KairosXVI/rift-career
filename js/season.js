@@ -120,6 +120,7 @@
     const hy = histYear(S);
     hy.intl[e.id] = { champ: S.world.teams[final.winner].name, runner: S.world.teams[final.loser].name };
     awardRoster(S, final.winner, e.id);
+    addCareer(S, e.stats);
     if (report) report.headlines.push(e.id === 'worlds' ? `${S.world.teams[final.winner].name} es CAMPEÓN DEL MUNDO ${S.year}.` : `${S.world.teams[final.winner].name} gana ${e.id === 'emea' ? 'las' : 'el'} ${e.name} ${S.year}.`);
   }
 
@@ -313,12 +314,25 @@
     const sA = res.winner === res.a ? 1 : 0;
     A.elo = Math.round(ra + k * (sA - exp));
     B.elo = Math.round(rb + k * ((1 - sA) - (1 - exp)));
+    A.eloMax = Math.max(A.eloMax || 0, A.elo); B.eloMax = Math.max(B.eloMax || 0, B.elo);
     for (const [t, w] of [[A, sA === 1], [B, sA === 0]]) t.last = (t.last || []).concat([w ? 'V' : 'D']).slice(-5);
   }
   Season.powerRanking = (S) => Object.values(S.world.teams).map((t) => ({ t, elo: Season.elo(S, t), d: Season.elo(S, t) - (t.eloStart != null ? t.eloStart : Season.elo(S, t)) })).sort((a, b) => b.elo - a.elo);
   Season.worldRank = (S, tid) => Season.powerRanking(S).findIndex((x) => x.t.id === tid) + 1;
 
   // Acumula las estadísticas de cada jugador en el split (o torneo)
+  // Suma las estadísticas de un split o torneo a la carrera de cada jugador de la IA (para los récords)
+  function addCareer(S, stats) {
+    for (const [pid, x] of Object.entries(stats || {})) {
+      if (pid === 'USER') continue;
+      const p = S.world.players[pid];
+      if (!p) continue;
+      const c = (p.car = p.car || { g: 0, w: 0, k: 0, d: 0, a: 0, r: 0 });
+      c.g += x.g; c.w += x.w || 0; c.k += x.k; c.d += x.d; c.a += x.a; c.r = Math.round((c.r + x.r) * 10) / 10;
+    }
+  }
+  Season.addCareer = addCareer;
+
   function addStats(stats, res) {
     for (const b of res.boards || []) {
       const win = { A: res.a, B: res.b };
@@ -326,7 +340,8 @@
         for (const r of b[side]) {
           if (!r.pid) continue;
           const x = (stats[r.pid] = stats[r.pid] || { g: 0, w: 0, k: 0, d: 0, a: 0, cs: 0, r: 0, team: win[side], role: r.role });
-          x.g++; x.k += r.k; x.d += r.d; x.a += r.a; x.cs += r.cs; x.r += r.rating; x.team = win[side];
+          if ((side === 'A') === !!b.aWins) x.w++;
+          x.g++; x.k += r.k; x.d += r.d; x.a += r.a; x.cs = Math.round((x.cs + r.cs) * 10) / 10; x.r = Math.round((x.r + r.rating) * 10) / 10; x.team = win[side];
         }
       }
     }
@@ -552,6 +567,7 @@
     S.comp.done[phase][lg] = { champion: L.champion, place: L.place, table: Season.sortedTable(L).map((r) => r.tid) };
     const champ = S.world.teams[L.champion];
     awardRoster(S, L.champion, 'league');
+    addCareer(S, L.stats);
     (histYear(S).leagues[lg] = histYear(S).leagues[lg] || {})[phase] = { champ: champ.name };
     if (C.LEAGUES[lg].major) report.headlines.push(`${champ.name} gana el ${Season.SPLIT_NAME[phase]} de la ${C.LEAGUES[lg].name}.`);
     // MVP (mejor nota media con al menos 6 partidas, con bonus por posición) y equipo ideal por rol
@@ -564,6 +580,7 @@
       L.allPro = {};
       for (const role of C.ROLES) { const best = rows.filter((r) => r.role === role).sort((a, b) => score(b) - score(a))[0]; if (best) L.allPro[role] = best.pid; }
       histYear(S).leagues[lg][phase].mvp = mvp.name;
+      if (!mvp.user && S.world.players[mvp.pid]) S.world.players[mvp.pid].mvps = (S.world.players[mvp.pid].mvps || 0) + 1;
       if (C.LEAGUES[lg].tier <= 2 && !mvp.user) report.headlines.push(`${mvp.name} es el MVP del ${Season.SPLIT_NAME[phase]} de la ${C.LEAGUES[lg].name}.`);
     }
     const uid = S.pl.teamId;
