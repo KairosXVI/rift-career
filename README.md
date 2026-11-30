@@ -22,8 +22,11 @@ Pretemporada → Winter Split → Spring Split → MSI (y EMEA Masters para las 
 - **MSI:** Play-In con dos grupos de doble eliminación (Bo3) y Bracket Stage de 8 equipos a doble eliminación (Bo5).
 - **Worlds:** Play-In (4º de LCK contra 4º de LPL), fase suiza de 16 equipos y eliminatorias a Bo5.
 
+### Avance rápido
+Con un plan de entrenamiento (equilibrado, mecánicas, macro, mental, campeones, SoloQ o dinero) el juego hace tus acciones y avanza solo hasta que pasa algo importante: una decisión, una oferta, un momento clave o un título.
+
 ### Extras
-Marcador completo de los 10 jugadores en cada partida, ranking mundial de jugadores y equipos, logros, patrocinadores por niveles (local, nacional, internacional y global), staff con tres niveles y experiencias de pago como bootcamps.
+Química con tus compañeros (sube con scrims y victorias, baja con peleas), First Stand y Esports World Cup, historia del mundo con palmarés y leyendas, carta de carrera descargable, Marcador completo de los 10 jugadores en cada partida, ranking mundial de jugadores y equipos, logros, patrocinadores por niveles (local, nacional, internacional y global), staff con tres niveles y experiencias de pago como bootcamps.
 
 ### Decisiones y minijuegos
 - De vez en cuando llegan decisiones a **Mensajes** (exámenes, fiestas, entrevistas, peleas en el vestuario, propuestas turbias…). Siempre eliges entre 3 opciones y cada una tiene consecuencias reales.
@@ -39,7 +42,7 @@ Las ofertas de los clubes suelen llegar en pretemporada, durante el MSI y despu�
 Puedes retirarte desde los 27 años. A partir de esa edad los atributos bajan cada año. Si pasas un año entero sin equipo, la carrera termina. Las carreras acabadas se guardan en el Salón de la fama.
 
 ### Partidas
-Hay 3 espacios de guardado. Cada partida se guarda sola en su espacio después de cada acción. Desde la pestaña Partida puedes guardar una copia en otro espacio, exportarla a un archivo o importarla.
+Hay 3 espacios de guardado. En la versión de claude.ai las partidas se guardan también en tu cuenta (en la nube), así que puedes seguirlas desde cualquier dispositivo. Cada partida se guarda sola en su espacio después de cada acción. Desde la pestaña Partida puedes guardar una copia en otro espacio, exportarla a un archivo o importarla.
 
 ## Datos
 - Plantillas y valoraciones (mecánica, macro, mentalidad) de 889 jugadores: MyRiftManager.

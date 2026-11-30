@@ -38,6 +38,10 @@
       let e = U.avg(vals);
       if (userIn === side && S.pl.style === 'shotcaller') e += 0.4;
       if (userIn === side && S.pl.capitan) e += 0.3;
+      // Química: la de la IA según el tiempo juntos; en tu equipo cuenta también la tuya con cada compañero
+      const tc = W.teamChem(S, T);
+      const chem = userIn === side ? (tc + RC.P.chemAvg(S)) / 2 : tc;
+      e += ((chem - 50) / 50) * (userIn === side ? 1.5 : 1);
       return e;
     };
     const diff = eff(A, 'A') - eff(B, 'B') + U.gauss() * 1.3;

@@ -464,3 +464,13 @@ h2.sec { margin: 22px 0 10px; }
 .rt-tbl { margin-top: 8px; }
 .rt-tbl td { padding: 5px 4px; font-size: 12.5px; }
 .rt-tbl tr.me td { background: rgba(200,155,60,.1); }
+
+/* ---------- Avance rápido, carta, historia ---------- */
+.ff-list { max-height: 360px; overflow-y: auto; border: 1px solid var(--line2); border-radius: 3px; }
+.ff-row { display: grid; grid-template-columns: 120px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line2); font-size: 13px; }
+.ff-row:last-child { border-bottom: 0; }
+.ff-row b { color: var(--bright); }
+@media (max-width: 520px) { .ff-row { grid-template-columns: 1fr auto; } .ff-row > .small { grid-column: 1 / -1; } }
+.card-img { display: block; width: 100%; max-width: 460px; margin: 10px auto; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.hist-kv { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.hist-kv .team-cell span { color: var(--bright); font-weight: 600; font-size: 13px; }

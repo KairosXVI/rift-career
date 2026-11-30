@@ -25,17 +25,19 @@
       for (let m = 0; m < 12; m++) cal.push({ phase: 'amateur', round: m, days: 30 });
       return cal;
     }
-    cal.push({ phase: 'pre', round: 0, days: 7 }, { phase: 'pre', round: 1, days: 7 });
+    cal.push({ phase: 'pre', round: 0, days: 7 });
     const split = (id) => {
       for (let r = 0; r < REG_ROUNDS; r++) cal.push({ phase: id, kind: 'reg', round: r, days: 7 });
       for (let r = 0; r < 3; r++) cal.push({ phase: id, kind: 'po', round: r, days: 7 });
     };
     split('winter');
+    for (let r = 0; r < 5; r++) cal.push({ phase: 'fs', round: r, days: 3 });
     split('spring');
     for (let r = 0; r < Season.MSI_ROUNDS; r++) cal.push({ phase: 'msi', round: r, days: 3 });
+    for (let r = 0; r < 6; r++) cal.push({ phase: 'ewc', round: r, days: 3 });
     split('summer');
-    for (let r = 0; r < Season.WORLDS_ROUNDS; r++) cal.push({ phase: 'worlds', round: r, days: 4 });
-    for (let r = 0; r < 4; r++) cal.push({ phase: 'off', round: r, days: 7 });
+    for (let r = 0; r < Season.WORLDS_ROUNDS; r++) cal.push({ phase: 'worlds', round: r, days: 3 });
+    for (let r = 0; r < 3; r++) cal.push({ phase: 'off', round: r, days: 7 });
     return cal;
   };
   Season.turnDays = (S, idx = S.turn) => (S.cal[idx] && S.cal[idx].days) || 7;
@@ -44,8 +46,8 @@
     if (S.amateur) return { day: 1, month: idx, text: C.MONTHS[idx] + ' de ' + S.year };
     let days = 0;
     for (let i = 0; i < idx; i++) days += Season.turnDays(S, i);
-    const d = new Date(S.year, 0, 6 + days);
-    return { day: d.getDate(), month: d.getMonth(), text: d.getDate() + ' de ' + C.MONTHS[d.getMonth()] + ' de ' + S.year };
+    const d = new Date(S.year, 0, 3 + days);
+    return { day: d.getDate(), month: d.getMonth(), text: d.getDate() + ' de ' + C.MONTHS[d.getMonth()] + ' de ' + d.getFullYear() };
   };
 
   const MSI_LABELS = ['Play-In · Apertura', 'Play-In · Ganadores y eliminación', 'Play-In · Partido decisivo',
@@ -61,6 +63,8 @@
       case 'pre': return 'Pretemporada';
       case 'off': return 'Mercado de fichajes';
       case 'msi': return 'MSI · ' + MSI_LABELS[t.round];
+      case 'fs': return 'First Stand · ' + ['Grupos · Apertura', 'Grupos · Ganadores y eliminación', 'Grupos · Decisivo', 'Semifinales', 'Final'][t.round];
+      case 'ewc': return 'Esports World Cup · ' + ['Grupos · Apertura', 'Grupos · Ganadores y eliminación', 'Grupos · Decisivo', 'Cuartos de final', 'Semifinales', 'Final'][t.round];
       case 'worlds': return 'Worlds · ' + WORLDS_LABELS[t.round];
       default:
         return Season.SPLIT_NAME[t.phase] + ' · ' + (t.kind === 'reg' ? 'Jornada ' + (t.round + 1) : ['Playoffs · Cuartos', 'Playoffs · Semifinales', 'Playoffs · Final'][t.round]);
@@ -90,8 +94,93 @@
   }
 
   Season.newComp = function (S) {
-    S.comp = { year: S.year, split: null, points: {}, done: {}, msi: null, emea: null, worlds: null };
+    S.comp = { year: S.year, split: null, points: {}, done: {}, msi: null, emea: null, worlds: null, fs: null, ewc: null };
   };
+  Season.INTL = ['fs', 'msi', 'ewc', 'worlds'];
+  const isIntl = (ph) => ph === 'fs' || ph === 'msi' || ph === 'ewc' || ph === 'worlds';
+
+  // ---------- Historial del mundo ----------
+  Season.hist = (S) => (S.hist = S.hist || { years: {} });
+  function histYear(S) { const h = Season.hist(S); return (h.years[S.year] = h.years[S.year] || { leagues: {}, intl: {} }); }
+  // Cuenta títulos a los jugadores de la plantilla campeona (para las leyendas)
+  function awardRoster(S, tid, kind) {
+    const t = S.world.teams[tid];
+    if (!t) return;
+    for (const r of C.ROLES) {
+      const p = S.world.players[t.roster[r]];
+      if (!p) continue;
+      p.titles = (p.titles || 0) + 1;
+      if (kind === 'worlds') p.worldsT = (p.worldsT || 0) + 1;
+      if (kind === 'msi') p.msiT = (p.msiT || 0) + 1;
+    }
+  }
+  function intlChampion(S, e, final, report) {
+    if (e.champion) return;
+    e.champion = final.winner;
+    const hy = histYear(S);
+    hy.intl[e.id] = { champ: S.world.teams[final.winner].name, runner: S.world.teams[final.loser].name };
+    awardRoster(S, final.winner, e.id);
+    if (report) report.headlines.push(e.id === 'worlds' ? `${S.world.teams[final.winner].name} es CAMPEÓN DEL MUNDO ${S.year}.` : `${S.world.teams[final.winner].name} gana ${e.id === 'emea' ? 'las' : 'el'} ${e.name} ${S.year}.`);
+  }
+
+  // ---------- Torneo con grupos de doble eliminación y eliminatorias (First Stand, EWC) ----------
+  function groupEvent(id, name, groups) {
+    return { id, name, seeds: groups.flat(), groups: groups.map((ts, i) => gsl('Grupo ' + 'ABCD'[i], ts)), ko: null, champion: null };
+  }
+  function groupEventPrepare(e, r) {
+    if (r < 3) { e.groups.forEach((g) => gslPrepare(g, r)); return; }
+    if (!e.ko) {
+      const G = e.groups;
+      G.forEach((g) => { g.first = g.first || Wn(g.m.win); g.second = g.second || Wn(g.m.dec); });
+      e.ko = G.length === 2
+        ? { rounds: [[mk(G[0].first, G[1].second, 5, 'Semifinal'), mk(G[1].first, G[0].second, 5, 'Semifinal')], []] }
+        : { rounds: [[mk(G[0].first, G[1].second, 5, 'Cuartos'), mk(G[2].first, G[3].second, 5, 'Cuartos'), mk(G[1].first, G[0].second, 5, 'Cuartos'), mk(G[3].first, G[2].second, 5, 'Cuartos')], [], []] };
+    }
+    const k = r - 3;
+    for (let i = 1; i <= k && i < e.ko.rounds.length; i++) {
+      if (!e.ko.rounds[i].length) {
+        const prev = e.ko.rounds[i - 1];
+        const lbl = i === e.ko.rounds.length - 1 ? 'Final' : 'Semifinal';
+        e.ko.rounds[i] = [];
+        for (let j = 0; j < prev.length; j += 2) e.ko.rounds[i].push(mk(Wn(prev[j]), Wn(prev[j + 1]), 5, lbl));
+      }
+    }
+  }
+  const groupEventMatches = (e, r) => (r < 3 ? e.groups.flatMap((g) => gslMatches(g, r).map((m) => ({ m, stage: g.name + ' · ' + (m.lbl || '') }))) : (e.ko && e.ko.rounds[r - 3] || []).map((m) => ({ m, stage: m.lbl })));
+  function groupEventAfter(S, e, r, report) {
+    const uid = S.pl.teamId;
+    if (r === 2) {
+      for (const g of e.groups) {
+        g.first = Wn(g.m.win); g.second = Wn(g.m.dec);
+        if (uid && g.teams.includes(uid) && g.first !== uid && g.second !== uid) RC.P.onIntlEnd(S, e.id, e.name, 9, 'la fase de grupos');
+      }
+    }
+    if (r >= 3 && e.ko) {
+      const k = r - 3, last = e.ko.rounds.length - 1;
+      if (k < last && uid && lostIn(e.ko.rounds[k], uid)) RC.P.onIntlEnd(S, e.id, e.name, k === last - 1 ? 3 : 5);
+      if (k === last) {
+        const f = e.ko.rounds[last][0].res;
+        intlChampion(S, e, f, report);
+        if (uid === f.winner) RC.P.onIntlEnd(S, e.id, e.name, 1);
+        else if (uid === f.loser) RC.P.onIntlEnd(S, e.id, e.name, 2);
+      }
+    }
+  }
+  Season.fsField = function (S) {
+    const w = (lg, i) => rank(S, 'winter', lg)[i];
+    return { pot1: [w('LCK', 0), w('LPL', 0), w('LEC', 0), w('LCS', 0)], pot2: [w('LCK', 1), w('LPL', 1), w('LCP', 0), w('CBLOL', 0)] };
+  };
+  function initFS(S) {
+    const f = Season.fsField(S);
+    const a = U.shuffle(f.pot1), b = U.shuffle(f.pot2);
+    S.comp.fs = groupEvent('fs', 'First Stand', [[a[0], a[1], b[0], b[1]], [a[2], a[3], b[2], b[3]]]);
+  }
+  Season.ewcField = function (S) { const f = Season.worldsField(S); return f.direct.concat([f.playin[0]]); };
+  function initEWC(S) {
+    const t = Season.ewcField(S);
+    const pots = [t.slice(0, 4), t.slice(4, 8), t.slice(8, 12), t.slice(12, 16)].map((p) => U.shuffle(p));
+    S.comp.ewc = groupEvent('ewc', 'Esports World Cup', [0, 1, 2, 3].map((g) => pots.map((p) => p[g])));
+  }
 
   function initSplit(S, phase) {
     const leagues = {};
@@ -309,6 +398,9 @@
           if (t.round >= 2 && !L.po.rounds[2].length) L.po.rounds[2] = [mk(Wn(L.po.rounds[1][0]), Wn(L.po.rounds[1][1]), 5)];
         }
       }
+    } else if (t.phase === 'fs' || t.phase === 'ewc') {
+      if (!S.comp[t.phase]) (t.phase === 'fs' ? initFS : initEWC)(S);
+      groupEventPrepare(S.comp[t.phase], t.round);
     } else if (t.phase === 'msi') {
       if (!S.comp.msi || !S.comp.msi.groups) initMSI(S);
       const e = S.comp.msi;
@@ -349,7 +441,10 @@
   // Partidos de la jornada actual en torneos internacionales, con su contexto
   function intlMatches(S, t) {
     const out = [];
-    if (t.phase === 'msi') {
+    if (t.phase === 'fs' || t.phase === 'ewc') {
+      const e = S.comp[t.phase];
+      if (e) groupEventMatches(e, t.round).forEach((x) => out.push({ m: x.m, ev: e, stage: x.stage }));
+    } else if (t.phase === 'msi') {
       const e = S.comp.msi;
       if (!e) return out;
       if (t.round < 3) {
@@ -384,7 +479,7 @@
       if (t.round === 0 && L.po && L.po.seeds.slice(0, 2).includes(uid)) return { bye: true, label };
       return null;
     }
-    if (t.phase === 'msi' || t.phase === 'worlds') {
+    if (isIntl(t.phase)) {
       const x = intlMatches(S, t).find((o) => o.m.a === uid || o.m.b === uid);
       if (x) return { a: x.m.a, b: x.m.b, bo: x.m.bo, label: x.ev.name + ' · ' + x.stage };
     }
@@ -418,12 +513,13 @@
       }
       return report;
     }
-    if (t.phase !== 'msi' && t.phase !== 'worlds') return report;
+    if (!isIntl(t.phase)) return report;
     for (const x of intlMatches(S, t)) {
       if (!x.m.res) play(S, x.m, { comp: x.ev.name, label: x.ev.name + ' · ' + x.stage, playoff: x.m.bo > 1, intl: x.ev.id, stats: (x.ev.stats = x.ev.stats || {}) }, report);
     }
     if (t.phase === 'msi') afterMSI(S, t.round, report);
-    else afterWorlds(S, t.round, report);
+    else if (t.phase === 'worlds') afterWorlds(S, t.round, report);
+    else groupEventAfter(S, S.comp[t.phase], t.round, report);
     return report;
   };
 
@@ -435,6 +531,8 @@
     S.comp.done[phase] = S.comp.done[phase] || {};
     S.comp.done[phase][lg] = { champion: L.champion, place: L.place, table: Season.sortedTable(L).map((r) => r.tid) };
     const champ = S.world.teams[L.champion];
+    awardRoster(S, L.champion, 'league');
+    (histYear(S).leagues[lg] = histYear(S).leagues[lg] || {})[phase] = { champ: champ.name };
     if (C.LEAGUES[lg].major) report.headlines.push(`${champ.name} gana el ${Season.SPLIT_NAME[phase]} de la ${C.LEAGUES[lg].name}.`);
     // MVP (mejor nota media con al menos 6 partidas, con bonus por posición) y equipo ideal por rol
     const rows = Season.statRows(S, L.stats, 6);
@@ -445,6 +543,7 @@
       L.mvp = mvp.pid;
       L.allPro = {};
       for (const role of C.ROLES) { const best = rows.filter((r) => r.role === role).sort((a, b) => score(b) - score(a))[0]; if (best) L.allPro[role] = best.pid; }
+      histYear(S).leagues[lg][phase].mvp = mvp.name;
       if (C.LEAGUES[lg].tier <= 2 && !mvp.user) report.headlines.push(`${mvp.name} es el MVP del ${Season.SPLIT_NAME[phase]} de la ${C.LEAGUES[lg].name}.`);
     }
     const uid = S.pl.teamId;
@@ -463,8 +562,7 @@
         if (uid && g.teams.includes(uid) && g.first !== uid && g.second !== uid) RC.P.onIntlEnd(S, 'msi', 'MSI', 9, 'el Play-In');
       }
       if (!em.champion) {
-        em.champion = Wn(em.rounds[2][0]);
-        report.headlines.push(`${S.world.teams[em.champion].name} gana las EMEA Masters.`);
+        intlChampion(S, em, em.rounds[2][0].res, report);
         if (em.seeds.includes(uid)) {
           const f = em.rounds[2][0].res;
           RC.P.onIntlEnd(S, 'emea', 'EMEA Masters', f.winner === uid ? 1 : f.loser === uid ? 2 : lostIn(em.rounds[1], uid) ? 3 : 5);
@@ -481,8 +579,7 @@
     }
     if (r === 8 && !e.champion) {
       const f = e.de.gf.res;
-      e.champion = f.winner;
-      report.headlines.push(`${S.world.teams[f.winner].name} se proclama campeón del MSI ${S.year}.`);
+      intlChampion(S, e, f, report);
       if (uid === f.winner) RC.P.onIntlEnd(S, 'msi', 'MSI', 1);
       else if (uid === f.loser) RC.P.onIntlEnd(S, 'msi', 'MSI', 2);
     }
@@ -504,8 +601,7 @@
     if (r === 7 && uid && lostIn(e.ko.rounds[1], uid)) RC.P.onIntlEnd(S, 'worlds', 'Worlds', 3);
     if (r === 8 && !e.champion) {
       const f = e.ko.rounds[2][0].res;
-      e.champion = f.winner;
-      report.headlines.push(`${S.world.teams[f.winner].name} es CAMPEÓN DEL MUNDO ${S.year}.`);
+      intlChampion(S, e, f, report);
       if (uid === f.winner) RC.P.onIntlEnd(S, 'worlds', 'Worlds', 1);
       else if (uid === f.loser) RC.P.onIntlEnd(S, 'worlds', 'Worlds', 2);
     }
@@ -514,12 +610,13 @@
   // Partidas guardadas con el formato antiguo de MSI/Worlds
   Season.migrate = function (S) {
     if (S.amateur || !S.cal) return;
-    const msiLen = S.cal.filter((t) => t.phase === 'msi').length;
-    if (msiLen === Season.MSI_ROUNDS && S.cal[0].days) return;
+    if (S.cal.some((t) => t.phase === 'ewc')) return;
     const old = S.cal[S.turn];
     const cal = Season.buildCalendar(false);
     let idx = cal.findIndex((t) => t.phase === old.phase && t.kind === old.kind && t.round === old.round);
-    if (old.phase === 'msi' || old.phase === 'worlds') {
+    if (idx < 0) idx = cal.findIndex((t) => t.phase === old.phase);
+    const oldMsi = S.cal.filter((t) => t.phase === 'msi').length;
+    if (oldMsi !== Season.MSI_ROUNDS && (old.phase === 'msi' || old.phase === 'worlds')) {
       idx = cal.findIndex((t) => t.phase === old.phase);
       if (S.comp) { S.comp.msi = old.phase === 'msi' ? null : S.comp.msi; S.comp.emea = old.phase === 'msi' ? null : S.comp.emea; S.comp.worlds = null; }
     }

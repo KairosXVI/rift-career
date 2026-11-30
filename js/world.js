@@ -93,6 +93,20 @@
   // Rendimiento efectivo de un jugador IA en un partido
   W.npcEff = (S, p) => W.ovr(p) + p.form + W.npcChampBonus(S, p);
 
+  // Química de un equipo de la IA: crece con el tiempo que sus jugadores llevan juntos (0-100)
+  W.teamChem = function (S, team) {
+    const clock = S.clock || 0;
+    const vals = C.ROLES.map((r) => {
+      const pid = team.roster[r];
+      if (!pid || pid === 'USER') return null;
+      const p = S.world.players[pid];
+      if (!p) return null;
+      if (p.sinceTeam !== team.id) { p.sinceTeam = team.id; p.since = p.since == null ? -U.randInt(10, 90) : clock; }
+      return Math.min(70, Math.max(0, clock - p.since) * 1.2);
+    }).filter((v) => v != null);
+    return 30 + U.avg(vals);
+  };
+
   W.teamAvgOvr = function (S, team) {
     const vals = C.ROLES.map((r) => {
       const pid = team.roster[r];
@@ -116,6 +130,7 @@
     const world = S.world;
     const news = [];
     for (const p of Object.values(world.players)) {
+      p.peak = Math.max(p.peak || 0, W.ovr(p));
       p.age += 1;
       let d;
       if (p.age <= 20) d = U.rand(1, 4) * (p.talent || 1);
@@ -140,6 +155,12 @@
           if (o >= 86) news.push(`${p.name} anuncia su retirada tras una gran carrera.`);
         }
         world.retired.push(p.name);
+        if ((p.titles || 0) >= 4 || (p.worldsT || 0) >= 1 || (p.peak || 0) >= 93) {
+          world.legends = world.legends || [];
+          const team = p.team ? world.teams[p.team] : null;
+          world.legends.push({ name: p.name, role: p.role, peak: Math.round(p.peak || W.ovr(p)), titles: p.titles || 0, worlds: p.worldsT || 0, msi: p.msiT || 0, retired: S.year, age: p.age, team: team ? team.name : '' });
+          if (world.legends.length > 80) world.legends.sort((a, b) => b.worlds - a.worlds || b.titles - a.titles).length = 80;
+        }
         delete world.players[p.id];
       }
     }

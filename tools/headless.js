@@ -5,7 +5,7 @@ const ctx = { console, Math, Date, JSON, Promise, setTimeout, localStorage: { ge
 ctx.window = ctx;
 ctx.fetch = async (u) => ({ json: async () => JSON.parse(fs.readFileSync(path.join(root, u), 'utf8')) });
 vm.createContext(ctx);
-for (const f of ['util', 'constants', 'data', 'world', 'sim', 'season', 'career', 'events']) vm.runInContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), ctx, { filename: f });
+for (const f of ['util', 'constants', 'data', 'world', 'sim', 'season', 'career', 'events', 'cloud']) vm.runInContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), ctx, { filename: f });
 const RC = ctx.RC;
 (async () => {
   await RC.D.load();

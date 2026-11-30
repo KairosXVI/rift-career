@@ -220,6 +220,16 @@
     'Weibo Gaming Youth Team': 'Weibo Gaming',
   };
 
+  // Palmarés real anterior a 2026 (MSI y Worlds)
+  C.REAL_HISTORY = {
+    worlds: { 2011: 'Fnatic', 2012: 'Taipei Assassins', 2013: 'SK Telecom T1', 2014: 'Samsung White', 2015: 'SK Telecom T1', 2016: 'SK Telecom T1', 2017: 'Samsung Galaxy',
+      2018: 'Invictus Gaming', 2019: 'FunPlus Phoenix', 2020: 'DAMWON Gaming', 2021: 'EDward Gaming', 2022: 'DRX', 2023: 'T1', 2024: 'T1', 2025: 'T1' },
+    msi: { 2015: 'EDward Gaming', 2016: 'SK Telecom T1', 2017: 'SK Telecom T1', 2018: 'Royal Never Give Up', 2019: 'G2 Esports', 2021: 'Royal Never Give Up',
+      2022: 'Royal Never Give Up', 2023: 'JD Gaming', 2024: 'Gen.G', 2025: 'Gen.G' },
+  };
+  // Nombres históricos que corresponden a un equipo actual (para logos y palmarés)
+  C.TEAM_ALIAS = { 'SK Telecom T1': 'T1', 'DAMWON Gaming': 'Dplus KIA', 'DRX': 'KIWOOM DRX' };
+
   C.MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
   RC.C = C;

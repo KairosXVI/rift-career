@@ -114,6 +114,12 @@
     return picks.map((t) => ({ teamId: t.id, salary: Math.round((L.salary * U.rand(0.35, 0.55)) / 500) * 500, years: 2 }));
   };
 
+  // ---------- Química con los compañeros ----------
+  P.chemWith = (S, pid) => { const v = (S.pl.chem || {})[pid]; return v == null ? 30 : v; };
+  P.addChem = (S, pid, v) => { S.pl.chem = S.pl.chem || {}; S.pl.chem[pid] = U.clamp(P.chemWith(S, pid) + v, 0, 100); };
+  P.mates = (S) => { const t = P.team(S); return t ? C.ROLES.map((r) => t.roster[r]).filter((id) => id && id !== 'USER') : []; };
+  P.chemAvg = (S) => { const m = P.mates(S); return m.length ? U.avg(m.map((id) => P.chemWith(S, id))) : 50; };
+
   // ---------- Academias ----------
   P.parentOf = (S, tid) => { const t = S.world.teams[tid]; const n = t && C.ACADEMY[t.name]; return n ? S.world.teams[U.slug(n)] || null : null; };
   P.academyOf = (S, tid) => { const t = S.world.teams[tid]; if (!t) return null; const n = Object.keys(C.ACADEMY).find((k) => C.ACADEMY[k] === t.name); return n ? S.world.teams[U.slug(n)] || null : null; };
@@ -269,6 +275,8 @@
       if (id === 'scrim') {
         const g2 = P.trainGain(S, 'macro', 0.4);
         msg += ` · Macro +${g2.toFixed(2)}`;
+        P.mates(S).forEach((pid) => P.addChem(S, pid, U.rand(3, 6)));
+        msg += ` · Química ${Math.round(P.chemAvg(S))}`;
       }
     } else if (id === 'champ') {
       const champ = arg && pl.pool.includes(arg) ? arg : pl.pool[0];
@@ -377,6 +385,9 @@
     const ss = (pl.stats.seasons[key] = pl.stats.seasons[key] || Object.assign(blank(), { team: team ? team.name : '', league: ctx.comp }));
     const won = res.winner === pl.teamId;
     pl.debutPending = false;
+    P.mates(S).forEach((pid) => P.addChem(S, pid, won ? 1.5 : res.games.length ? 0.5 : 0));
+    pl.lossStreak = won ? 0 : (pl.lossStreak || 0) + 1;
+    if (pl.lossStreak >= 3) P.mates(S).forEach((pid) => P.addChem(S, pid, -2));
     let bestMvp = null;
     for (const g of res.games) {
       for (const st of [ss, pl.stats.career]) {
@@ -494,9 +505,12 @@
     const pl = S.pl;
     const nm = `${name} ${S.year}`;
     const txt = place === 1 ? 'campeón' : place === 2 ? 'finalista' : place <= 4 ? 'top 4' : place <= 8 ? 'top 8' : `eliminado en ${stage || 'la fase previa'}`;
-    if (place === 1) P.addTitle(S, nm, id === 'worlds' ? 400000 : id === 'msi' ? 150000 : 30000, id === 'worlds' ? 150000 : id === 'msi' ? 60000 : 8000, id === 'worlds' ? 1.2 : id === 'msi' ? 0.8 : 0.4);
+    const FANS = { worlds: 400000, msi: 150000, ewc: 200000, fs: 80000, emea: 30000 };
+    const PRIZE = { worlds: 150000, msi: 60000, ewc: 250000, fs: 40000, emea: 8000 };
+    const BOOST = { worlds: 1.2, msi: 0.8, ewc: 0.8, fs: 0.6, emea: 0.4 };
+    if (place === 1) P.addTitle(S, nm, FANS[id] || 30000, PRIZE[id] || 8000, BOOST[id] || 0.4);
     else {
-      const prize = Math.round((id === 'worlds' ? 60000 : id === 'msi' ? 25000 : 3000) / place);
+      const prize = Math.round((PRIZE[id] || 8000) * 0.4 / place);
       pl.money += prize;
       pl.earned += prize;
       news(S, `${name}: ${txt}. +${U.money(prize)} en premios.`, place <= 2 ? 'good' : '');

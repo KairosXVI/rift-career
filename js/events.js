@@ -160,11 +160,12 @@
     },
     pelea: {
       mode: 'pro', w: 1.5, cond: (S) => teammates(S).length > 0,
-      make: (S) => { const t = U.pick(teammates(S)); return { from: { name: t.name, kind: 'player', teamId: S.pl.teamId }, title: 'Tensión con un compañero', text: `${t.name} te ha echado la culpa delante de todos de la última derrota en scrims.`, data: { name: t.name },
+      make: (S) => { const t = U.pick(teammates(S)); return { from: { name: t.name, kind: 'player', teamId: S.pl.teamId }, title: 'Tensión con un compañero', text: `${t.name} te ha echado la culpa delante de todos de la última derrota en scrims.`, data: { name: t.name, pid: t.id },
         options: [{ label: 'Hablarlo en privado', hint: H.mid }, { label: 'Contárselo al entrenador', hint: H.safe }, { label: 'Responderle en las scrims', hint: H.risk }], def: 0 }; },
       apply: (S, d, i) => {
-        if (i === 0) { if (U.chance(0.7)) { morale(S, 8); rel(S, 5); addAttr(S, 'comunicacion', 0.5); return `Arregláis las cosas con ${d.name}. +8 de moral y +0,5 Comunicación.`; } morale(S, -6); return `${d.name} no quiere hablar. −6 de moral.`; }
-        if (i === 1) { rel(S, 8); morale(S, -5); return 'El entrenador media. El club valora tu madurez, pero el vestuario queda tenso.'; }
+        if (i === 0) { if (U.chance(0.7)) { morale(S, 8); rel(S, 5); addAttr(S, 'comunicacion', 0.5); if (d.pid) P.addChem(S, d.pid, 15); return `Arregláis las cosas con ${d.name}: +8 de moral, +0,5 Comunicación y más química con él.`; } morale(S, -6); if (d.pid) P.addChem(S, d.pid, -5); return `${d.name} no quiere hablar. −6 de moral.`; }
+        if (i === 1) { rel(S, 8); morale(S, -5); if (d.pid) P.addChem(S, d.pid, -8); return 'El entrenador media. El club valora tu madurez, pero tu química con él baja.'; }
+        if (d.pid) P.addChem(S, d.pid, -15);
         addAttr(S, 'mecanicas', 0.8); addAttr(S, 'comunicacion', -0.6);
         if (U.chance(0.4)) { rel(S, -10); return 'Le pasas por encima en las scrims (+0,8 Mecánicas), pero el ambiente se rompe y el club te llama la atención.'; }
         return 'Le pasas por encima en las scrims: +0,8 Mecánicas, −0,6 Comunicación.';
@@ -259,7 +260,7 @@
         return { from: { name: v.name, kind: 'player', teamId: S.pl.teamId }, title: 'Un veterano se ofrece a enseñarte', text: `${v.name}, el más veterano del equipo, se ofrece a revisar partidas contigo.`, data: { name: v.name },
           options: [{ label: 'Aprender todo lo posible', hint: H.mid }, { label: 'Charlar de vez en cuando', hint: H.safe }, { label: 'Ir a tu aire', hint: H.safe }], def: 1 }; },
       apply: (S, d, i) => {
-        if (i === 0) { addAttr(S, 'macro', 1); addAttr(S, 'mentalidad', 0.8); S.pl.nextTurnMod = (S.pl.nextTurnMod || 0) - 1; return '+1 Macro y +0,8 Mentalidad. La semana que viene tendrás una acción menos.'; }
+        if (i === 0) { P.mates(S).forEach((pid) => { const p = S.world.players[pid]; if (p && p.name === d.name) P.addChem(S, pid, 12); }); addAttr(S, 'macro', 1); addAttr(S, 'mentalidad', 0.8); S.pl.nextTurnMod = (S.pl.nextTurnMod || 0) - 1; return '+1 Macro y +0,8 Mentalidad. La semana que viene tendrás una acción menos.'; }
         if (i === 1) { addAttr(S, 'macro', 0.4); return '+0,4 Macro.'; }
         return 'Prefieres aprender a tu manera.';
       },

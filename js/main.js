@@ -9,6 +9,8 @@
       return;
     }
     RC.render();
+    // Nube: solo responde dentro de claude.ai con la sesión iniciada
+    RC.Cloud.init();
   }
   start();
 })(window.RC);
