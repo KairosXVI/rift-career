@@ -5,7 +5,7 @@ const ctx = { console, Math, Date, JSON, Promise, setTimeout, localStorage: { ge
 ctx.window = ctx;
 ctx.fetch = async (u) => ({ json: async () => JSON.parse(fs.readFileSync(path.join(root, u), 'utf8')) });
 vm.createContext(ctx);
-for (const f of ['util', 'constants', 'data', 'world', 'sim', 'season', 'career', 'events', 'invest', 'cloud']) vm.runInContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), ctx, { filename: f });
+for (const f of ['util', 'constants', 'data', 'world', 'sim', 'season', 'career', 'events', 'invest', 'cloud', 'trophies']) vm.runInContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), ctx, { filename: f });
 const RC = ctx.RC;
 (async () => {
   await RC.D.load();
@@ -70,5 +70,10 @@ const RC = ctx.RC;
   console.log('carrera', JSON.stringify(S.pl.stats.career), 'over', S.over, S.overReason || '');
   console.log('attrs', JSON.stringify(S.pl.attrs));
   console.log('momentos clave', keys, 'mensajes', (S.inbox||[]).length, 'estatus', JSON.stringify(RC.EV.status(S)), 'rel', S.pl.clubRel);
+  console.log('tipos de premio', JSON.stringify(S.pl.awards.reduce((m, a) => (m[RC.TR.awardKind(a)] = (m[RC.TR.awardKind(a)] || 0) + 1, m), {})), 'primas', S.pl.bonusEarned || 0, 'HoF', JSON.stringify(S.hof || null), 'contrato', JSON.stringify(S.pl.contract));
+  console.log('comps', JSON.stringify(S.pl.titles.reduce((m, t) => (m[RC.TR.titleComp(t)] = (m[RC.TR.titleComp(t)] || 0) + 1, m), {})));
+  const rc = (S.pendingRecaps || []).filter((r) => r.type === 'year').pop();
+  console.log('resúmenes pendientes', (S.pendingRecaps || []).length, 'último anual', JSON.stringify(rc).slice(0, 900));
+  const lt = RC.TR.legendsTable(S); console.log('leyendas: puesto', lt.pos, 'superadas', lt.beaten, '/', lt.total, lt.all.slice(0, 6).map((x) => x.name + ' ' + x.worlds + 'W/' + x.msi + 'M').join(', '));
   console.log('tamaño guardado KB', Math.round(JSON.stringify(S).length / 1024));
 })().catch(e => { console.error(e); process.exit(1); });

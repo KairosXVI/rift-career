@@ -212,7 +212,7 @@
   // ---------- Juego ----------
   const TABS = [
     ['inicio', 'Inicio'], ['mensajes', 'Mensajes'], ['jugador', 'Jugador'], ['campeones', 'Campeones'], ['tienda', 'Tienda'], ['staff', 'Staff'],
-    ['equipo', 'Equipo'], ['competicion', 'Competición'], ['mundo', 'Mundo'], ['mercado', 'Mercado'], ['patrocinios', 'Patrocinios'], ['patrimonio', 'Patrimonio'], ['carrera', 'Carrera'], ['partida', 'Partida'],
+    ['equipo', 'Equipo'], ['competicion', 'Competición'], ['mundo', 'Mundo'], ['mercado', 'Mercado'], ['patrocinios', 'Patrocinios'], ['patrimonio', 'Patrimonio'], ['carrera', 'Carrera'], ['vitrina', 'Vitrina'], ['partida', 'Partida'],
   ];
   // Grupos de la barra superior: cada uno agrupa una o varias pestañas
   const GROUPS = [
@@ -224,9 +224,9 @@
     { id: 'esports', name: 'Esports', subs: ['competicion', 'mundo'] },
     { id: 'mercado', name: 'Mercado', subs: ['mercado', 'patrocinios'] },
     { id: 'patrimonio', name: 'Patrimonio', subs: ['patrimonio'] },
-    { id: 'carrera', name: 'Carrera', subs: ['carrera', 'partida'] },
+    { id: 'carrera', name: 'Carrera', subs: ['carrera', 'vitrina', 'partida'] },
   ];
-  const SUB_NAME = { jugador: 'Perfil', campeones: 'Campeones', tienda: 'Tienda', staff: 'Staff', competicion: 'Competición', mundo: 'Mundo', mercado: 'Fichajes', patrocinios: 'Patrocinios', carrera: 'Carrera', partida: 'Partida y guardado' };
+  const SUB_NAME = { jugador: 'Perfil', campeones: 'Campeones', tienda: 'Tienda', staff: 'Staff', competicion: 'Competición', mundo: 'Mundo', mercado: 'Fichajes', patrocinios: 'Patrocinios', carrera: 'Carrera', vitrina: 'Vitrina de trofeos', partida: 'Partida y guardado' };
   const groupOf = (tab) => GROUPS.find((g) => g.subs.includes(tab)) || GROUPS[0];
 
   function viewGame() {
@@ -238,7 +238,7 @@
     let tabs = TABS;
     if (S.amateur) tabs = TABS.filter(([id]) => !['equipo', 'competicion', 'mundo', 'patrimonio'].includes(id));
     if (!tabs.some(([id]) => id === G.tab)) G.tab = 'inicio';
-    const body = { inicio: tabInicio, jugador: tabJugador, campeones: tabCampeones, tienda: tabTienda, staff: tabStaff, equipo: tabEquipo, competicion: tabCompeticion, mundo: tabMundo, mensajes: tabMensajes, patrimonio: tabPatrimonio, mercado: tabMercado, patrocinios: tabPatrocinios, carrera: tabCarrera, partida: tabPartida }[G.tab]();
+    const body = { inicio: tabInicio, jugador: tabJugador, campeones: tabCampeones, tienda: tabTienda, staff: tabStaff, equipo: tabEquipo, competicion: tabCompeticion, mundo: tabMundo, mensajes: tabMensajes, patrimonio: tabPatrimonio, mercado: tabMercado, patrocinios: tabPatrocinios, carrera: tabCarrera, vitrina: tabVitrina, partida: tabPartida }[G.tab]();
     return `<header class="topbar"><div class="wrap">
       <div class="topbar-in">
         <div class="brand">RIFT <span>CAREER</span></div>
@@ -593,7 +593,7 @@
     return `<div class="grid g2">
       <div class="panel team-colored" style="--tc:${RC.FX.teamColor(team)}"><div class="row" style="gap:16px">${teamLogo(team, 80)}<div><h1 style="font-size:24px">${esc(team.name)}</h1><div class="small muted">${esc(C.LEAGUES[team.league].full)} · media <span class="num">${W.teamAvgOvr(S, team).toFixed(1)}</span></div></div></div>
         <div class="contract"><div class="ct-big"><b class="num">${left}</b><span>${left === 1 ? 'temporada<br>de contrato' : 'temporadas<br>de contrato'}</span></div>
-          <div class="kv" style="flex:1"><div><small>Termina</small><b>Fin de ${c.endYear}</b></div><div><small>Sueldo / año</small><b>${U.money(c.salary)}</b></div><div><small>Cláusula</small><b>${U.money(c.buyout || c.salary * 2)}</b></div></div></div>
+          <div class="kv" style="flex:1"><div><small>Termina</small><b>Fin de ${c.endYear}</b></div><div><small>Sueldo / año</small><b>${U.money(c.salary)}</b></div><div><small>Cláusula</small><b>${U.money(c.buyout || c.salary * 2)}</b></div><div><small>Prima por título</small><b>${c.bonus ? U.money(c.bonus) : '—'}</b></div></div></div>
         <div class="kv" style="margin-top:10px"><div><small>Sueldo / semana</small><b>${U.money(c.salary / 52)}</b></div><div><small>Patrocinios / semana</small><b>${U.money(U.sum(S.pl.sponsors.map((x) => x.pay)))}</b></div><div><small>Ingresos totales</small><b class="good">${U.money(b.income)}</b></div></div>
         ${left <= 1 ? '<p class="small gold" style="margin:10px 0 0">Último año de contrato: tras los Worlds el club decidirá si te renueva.</p>' : ''}</div>
       <div class="panel"><div class="panel-h"><h2>Tu papel</h2>${st ? `<span class="badge gold">${st.name}</span>` : ''}</div>
@@ -1081,16 +1081,22 @@
 
   function offerCard(S, o) {
     const t = S.world.teams[o.teamId];
-    const hi = Math.round((o.salary * 1.5) / 500) * 500;
-    const val = G.negAmount[o.id] || Math.round((o.salary * 1.15) / 500) * 500;
+    const mode = (G.negMode || {})[o.id] || 'normal';
+    const M = P.CONTRACT_MODES[mode];
+    const base = Math.round((o.salary * M.sal) / 500) * 500;
+    const hi = Math.round((base * 1.5) / 500) * 500;
+    const val = U.clamp(G.negAmount[o.id] || Math.round((base * 1.15) / 500) * 500, base, hi);
+    const bonus = Math.round(((o.bonus || 0) * M.bonus) / 100) * 100;
     return `<div class="panel" style="background:var(--panel2)">
       <div class="team-cell">${teamLogo(t, 48)}<div style="min-width:0"><div class="nm">${esc(t.name)}</div><div class="small muted">${esc(C.LEAGUES[t.league].full)} · media ${W.teamAvgOvr(S, t).toFixed(1)}</div></div></div>
       <div class="row" style="margin:8px 0">${o.renewal ? '<span class="badge blue">Renovación</span>' : ''}${o.academy ? '<span class="badge gold">Academia</span>' : ''}${o.promo ? '<span class="badge gold">Subida al primer equipo</span>' : ''}<span class="badge">${o.years} año${o.years > 1 ? 's' : ''}</span><span class="badge">Caduca en ${Math.max(1, o.expires - S.turn)} ${S.amateur ? 'mes(es)' : 'semana(s)'}</span>${o.buyout ? `<span class="badge gold">Pagan tu cláusula: ${U.money(o.buyout)}</span>` : ''}</div>
-      <div class="kv"><div><small>Oferta / año</small><b>${U.money(o.salary)}</b></div><div><small>Intentos</small><b>${o.attempts}/3</b></div></div>
-      <label class="f" style="margin-top:12px">Pedir sueldo (rango ${U.money(o.salary)} – ${U.money(hi)})
-        <input type="range" id="neg-${o.id}" min="${o.salary}" max="${hi}" step="500" value="${val}" data-neg="${o.id}">
+      ${o.bonus && !S.amateur ? `<div class="seg sm" style="margin:4px 0 8px">${Object.entries(P.CONTRACT_MODES).map(([id, m]) => `<button class="seg-b ${id === mode ? 'on' : ''}" data-act="negMode" data-v="${o.id}" data-k="${id}" title="${esc(m.desc)}">${m.name}</button>`).join('')}</div>` : ''}
+      <div class="kv"><div><small>Oferta / año</small><b>${U.money(base)}</b></div>${o.bonus && !S.amateur ? `<div><small>Prima por título</small><b>${bonus ? U.money(bonus) : '—'}</b></div>` : ''}<div><small>Intentos</small><b>${o.attempts}/3</b></div></div>
+      ${o.bonus && !S.amateur ? `<p class="small muted" style="margin:6px 0 0">${esc(M.desc)} Ligas ×1, EMEA Masters ×1, First Stand y EWC ×2, MSI ×3 y Worlds ×6.</p>` : ''}
+      <label class="f" style="margin-top:12px">Pedir sueldo (rango ${U.money(base)} – ${U.money(hi)})
+        <input type="range" id="neg-${o.id}" min="${base}" max="${hi}" step="500" value="${val}" data-neg="${o.id}">
         <span class="num gold" style="font-size:16px" id="negv-${o.id}">${U.money(val)}</span></label>
-      <div class="row" style="margin-top:10px"><button class="btn primary sm" data-act="accept" data-v="${o.id}">Aceptar ${U.money(o.salary)}</button><button class="btn blue sm" data-act="negotiate" data-v="${o.id}">Negociar</button><button class="btn sm danger" data-act="reject" data-v="${o.id}">Rechazar</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary sm" data-act="accept" data-v="${o.id}">Aceptar ${U.money(base)}</button><button class="btn blue sm" data-act="negotiate" data-v="${o.id}">Negociar</button><button class="btn sm danger" data-act="reject" data-v="${o.id}">Rechazar</button></div>
     </div>`;
   }
 
@@ -1136,8 +1142,7 @@
           <div><small>Pentakills</small><b>${c.penta || 0}</b></div><div><small>Premios</small><b>${pl.awards.length}</b></div>
         </div></div>
       <div class="grid g2">
-        <div class="panel"><div class="panel-h"><h2>Títulos</h2></div>${pl.titles.length ? pl.titles.slice().reverse().map((t) => `<div class="attr" style="grid-template-columns:auto 1fr">${ICON.star.replace('<svg', '<svg width="16" height="16"')}<span><b class="gold">${esc(t.name)}</b></span></div>`).join('') : '<p class="muted">Todavía ninguno.</p>'}
-          <h3 style="margin:16px 0 8px">Premios individuales</h3>${pl.awards.length ? pl.awards.slice().reverse().map((a) => `<div class="small" style="padding:4px 0">${esc(a.name)}</div>`).join('') : '<p class="muted small">Ninguno todavía.</p>'}</div>
+        <div class="panel"><div class="panel-h"><h2>Títulos y premios</h2><button class="btn sm" data-act="tab" data-v="vitrina">Ver vitrina</button></div>${trophyStrip(S)}</div>
         <div class="panel"><div class="panel-h"><h2>Campeones más jugados</h2></div>${topChamps.length ? `<div class="row">${topChamps.map(([id, n]) => `<div style="text-align:center">${champImg(id, 44)}<div class="small num">${n}</div></div>`).join('')}</div>` : '<p class="muted">Sin partidas profesionales todavía.</p>'}</div>
       </div>
       <div class="panel"><div class="panel-h"><h2>Logros</h2><span class="small muted">${Object.keys(pl.ach || {}).length}/${C.ACHIEVEMENTS.length}</span></div>
@@ -1145,6 +1150,54 @@
       <div class="panel"><div class="panel-h"><h2>Por temporada</h2></div>${seasons.length ? `<div class="tbl-wrap"><table><thead><tr><th>Competición</th><th>Equipo</th><th class="r">Part.</th><th class="r">V-D</th><th class="r">KDA</th><th class="r">CS/min</th><th class="r">Nota</th><th class="r">MVP</th><th class="r">Puesto</th></tr></thead><tbody>${seasons.map(([k, s]) => `<tr><td>${esc(k)}</td><td><div class="team-cell">${logoByName(s.team, 22)}<span>${esc(s.team)}</span></div></td><td class="r num">${s.g}</td><td class="r num">${s.w}-${s.g - s.w}</td><td class="r num">${s.d ? ((s.k + s.a) / s.d).toFixed(1) : '—'}</td><td class="r num">${s.g ? (s.cs / s.g).toFixed(1) : '—'}</td><td class="r num">${s.g ? (s.r / s.g).toFixed(1) : '—'}</td><td class="r num">${s.mvp}</td><td class="r num">${s.place ? s.place + 'º' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aún no has jugado como profesional.</p>'}</div>
       <div class="panel"><div class="panel-h"><h2>Historia</h2></div><div class="timeline">${pl.history.slice().reverse().map((h) => `<div class="tl"><b>${h.year}</b><span class="tl-logos">${logosInText(h.text)}</span><span>${esc(h.text)}</span></div>`).join('') || '<p class="muted">Tu historia empieza ahora.</p>'}</div></div>
     </div>`;
+  }
+
+  // ----- Vitrina de trofeos -----
+  function trophyStrip(S) {
+    const { byComp, byAward } = RC.TR.cabinet(S);
+    const items = RC.TR.INTL.map((x) => [x.id, byComp[x.id]]).concat(C.LEAGUE_ORDER.map((id) => [id, byComp[id]])).filter(([, l]) => l && l.length)
+      .map(([id, l]) => `<div class="tstrip-i" title="${esc(RC.TR.compFull(id))}">${RC.TR.emblem(id, 54)}<b class="num">×${l.length}</b><small>${esc(RC.TR.compName(id))}</small></div>`)
+      .concat(RC.TR.AWARDS.filter((a) => byAward[a.id]).map((a) => `<div class="tstrip-i" title="${esc(a.name)}">${RC.TR.emblem('award:' + a.id, 54)}<b class="num">×${byAward[a.id].length}</b><small>${esc(a.name)}</small></div>`));
+    return items.length ? `<div class="tstrip">${items.join('')}</div>` : '<p class="muted">Todavía ningún título ni premio. La vitrina te espera.</p>';
+  }
+  function trophyCard(key, name, sub, list, chip) {
+    const n = list ? list.length : 0;
+    return `<div class="tcab ${n ? 'got' : ''}" title="${esc(sub)}">${n ? `<span class="tcab-c num">×${n}</span>` : ''}${RC.TR.emblem(key, 92, !n)}<b class="tcab-n">${esc(name)}</b>
+      ${n ? `<div class="tcab-y">${list.slice().sort((a, b) => a.year - b.year).map((x) => `<span>${chip(x)}</span>`).join('')}</div>` : `<small class="muted tcab-s">${esc(sub)}</small>`}</div>`;
+  }
+  function tabVitrina() {
+    const S = G.S, pl = S.pl;
+    const { byComp, byAward } = RC.TR.cabinet(S);
+    const totalComps = RC.TR.INTL.length + C.LEAGUE_ORDER.length;
+    const got = Object.keys(byComp).filter((k) => k !== 'other').length;
+    const gotA = Object.keys(byAward).filter((k) => k !== 'other').length;
+    const intl = RC.TR.INTL.map((x) => trophyCard(x.id, x.name, x.full, byComp[x.id], (t) => t.year)).join('');
+    const leagues = C.LEAGUE_ORDER.slice().sort((a, b) => ((byComp[b] || []).length - (byComp[a] || []).length) || C.LEAGUES[a].tier - C.LEAGUES[b].tier)
+      .map((id) => trophyCard(id, C.LEAGUES[id].name, C.LEAGUES[id].full, byComp[id], (t) => `${RC.TR.titleSplit(t).slice(0, 3)} ${t.year}`)).join('');
+    const awards = RC.TR.AWARDS.map((a) => trophyCard('award:' + a.id, a.name, a.desc, byAward[a.id], (x) => a.id === 'mvp' || a.id === 'allpro' ? `${RC.TR.compName(x.comp || (x.name.match(/de la (.+?) (Winter|Spring|Summer)/) || [])[1] || '')} ${x.year}` : a.id === 'top20' ? `${x.year} · ${(x.name.match(/\((\d+)º\)/) || [])[1] || ''}º` : x.year)).join('');
+    const lt = RC.TR.legendsTable(S);
+    const hof = RC.TR.hofScore(S);
+    return `<div class="stack">
+      <div class="panel vit-head"><div class="row" style="gap:18px;align-items:center">${RC.FX.trophy(72)}<div><h1 style="font-size:26px;margin:0">Vitrina de ${esc(pl.name)}</h1>
+        <p class="small muted" style="margin:4px 0 0">${pl.titles.length} títulos y ${pl.awards.length} premios individuales · ${got}/${totalComps} competiciones ganadas · ${gotA}/${RC.TR.AWARDS.length} tipos de premio${pl.bonusEarned ? ` · ${U.money(pl.bonusEarned)} cobrados en primas` : ''}</p></div></div></div>
+      <h2 class="sec">Internacionales</h2><div class="tcab-grid">${intl}</div>
+      <h2 class="sec">Premios individuales</h2><div class="tcab-grid">${awards}</div>
+      <h2 class="sec">Ligas</h2><div class="tcab-grid">${leagues}</div>
+      <div class="grid g2" style="align-items:start">
+        <div class="panel"><div class="panel-h"><h2>Tú y las leyendas</h2><span class="small muted">Worlds y MSI reales hasta 2025 + tu partida</span></div>
+          <p class="small" style="margin:0 0 10px">Eres el <b class="gold">${lt.pos}º</b> de la historia. Has superado a <b class="gold">${lt.beaten}</b> de ${lt.total} campeones del mundo y del MSI.</p>
+          <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Jugador</th><th class="r">Worlds</th><th class="r">MSI</th><th class="r">Títulos en tu partida</th></tr></thead><tbody>
+          ${legendRows(lt)}</tbody></table></div></div>
+        <div class="panel"><div class="panel-h"><h2>Salón de la fama</h2>${S.hof && S.hof.in ? '<span class="badge gold">Dentro</span>' : ''}</div>
+          <p class="small" style="margin:0 0 10px">Al retirarte entras si tu carrera suma ${hof.need} puntos o más: Worlds 12, MSI 6, EWC y First Stand 3, ligas de 1 a 3, MVP de las Worlds y jugador del año 8, otros premios de 1 a 4 y un extra por tu media máxima por encima de 85.</p>
+          <div class="hof-bar"><i style="width:${Math.min(100, (hof.score / hof.need) * 100)}%"></i></div>
+          <p class="small" style="margin:8px 0 0">Llevas <b class="gold num">${hof.score}</b> de ${hof.need} puntos${hof.score >= hof.need ? ': <b class="good">si te retiraras hoy, entrarías</b>.' : '.'}</p></div>
+      </div></div>`;
+  }
+  function legendRows(lt) {
+    const top = lt.all.slice(0, 15);
+    if (!top.includes(lt.me)) top.push(lt.me);
+    return top.map((x) => `<tr class="${x.me ? 'me' : ''}"><td class="num muted">${lt.all.indexOf(x) + 1}</td><td><b style="color:${x.me ? 'var(--gold-l)' : 'var(--bright)'}">${esc(x.name)}</b> <span class="small muted">${C.ROLE_ES[x.role] || ''}${x.me ? ' · tú' : x.active ? ' · en activo' : x.inGame ? '' : ' · retirado'}</span></td><td class="r num gold">${x.worlds}</td><td class="r num">${x.msi}</td><td class="r num">${x.game || 0}</td></tr>`).join('');
   }
 
   // ----- Partida -----
@@ -1183,6 +1236,10 @@
     try { hof = JSON.parse(localStorage.getItem('rc_hof') || '[]'); } catch (e) { /* nada */ }
     const art = RC.FX.mainChamp(S);
     return `<div class="wrap content"><section class="end-hero">${art ? `<img class="hb-art" src="${RC.FX.splash(art)}" alt="">` : ''}<div class="hb-shade"></div><div class="end-in">${RC.FX.trophy(64)}<div class="badge gold">Fin de la carrera</div><h1 style="font-size:clamp(28px,6vw,48px)">${esc(pl.name)}</h1><p>${esc(S.overReason || '')}</p></div></section>
+      ${S.hof ? `<section class="panel hof-end ${S.hof.in ? 'in' : ''}">${RC.TR.emblem('award:hof', 110, !S.hof.in)}<div><span class="cel-k">${S.hof.in ? 'Ceremonia de ingreso' : 'Salón de la fama'}</span>
+        <h2 style="margin:4px 0">${S.hof.in ? 'Entras en el Salón de la fama' : 'Te quedas a las puertas del Salón de la fama'}</h2>
+        <p class="small" style="margin:0">${S.hof.in ? `Tu carrera suma ${S.hof.score} puntos (hacían falta ${S.hof.need}). Tu nombre queda junto al de las leyendas del League of Legends.` : `Tu carrera suma ${S.hof.score} de los ${S.hof.need} puntos necesarios.`}</p>
+        <div style="margin-top:10px">${trophyStrip(S)}</div></div></section>` : ''}
       <div class="panel" style="max-width:900px;margin:0 auto"><div class="kv">
         <div><small>Años</small><b>${S.startYear}–${S.year}</b></div><div><small>Títulos</small><b>${pl.titles.length}</b></div><div><small>Worlds</small><b>${pl.titles.filter((t) => t.name.startsWith('Worlds')).length}</b></div>
         <div><small>Media máxima</small><b>${pl.peakOvr.toFixed(1)}</b></div><div><small>Partidas</small><b>${c.g}</b></div><div><small>% victorias</small><b>${c.g ? Math.round((c.w / c.g) * 100) : 0}%</b></div>
@@ -1390,17 +1447,20 @@
     closeModalBg: (d, el, ev) => { if (ev.target === el && !G.mg && !G.celeb) { G.modal = null; G.modalCls = ''; RC.render(); } },
     accept: (d) => {
       const wasAm = G.S.amateur; const b = snap(G.S);
-      const r = P.acceptOffer(G.S, d.v);
+      const r = P.acceptOffer(G.S, d.v, null, (G.negMode || {})[d.v] || 'normal');
       if (wasAm && !G.S.amateur) G.tab = 'equipo';
       if (r && r.msg) toast(r.msg, !r.ok);
       RC.save();
       showCelebrations(celebrationsFrom(G.S, b), () => { G.modal = null; RC.render(); });
     },
     reject: (d) => { P.rejectOffer(G.S, d.v); after({ ok: true, msg: 'Oferta rechazada.' }); },
+    negMode: (d) => { G.negMode = G.negMode || {}; G.negMode[d.v] = d.k; delete G.negAmount[d.v]; RC.render(); },
     negotiate: (d) => {
-      const amount = G.negAmount[d.v] || Math.round((G.S.offers.find((o) => o.id === d.v).salary * 1.15) / 500) * 500;
+      const mode = (G.negMode || {})[d.v] || 'normal';
+      const o0 = G.S.offers.find((o) => o.id === d.v);
+      const amount = G.negAmount[d.v] || Math.round((o0.salary * P.CONTRACT_MODES[mode].sal * 1.15) / 500) * 500;
       const wasAm = G.S.amateur; const b = snap(G.S);
-      const r = P.negotiate(G.S, d.v, amount);
+      const r = P.negotiate(G.S, d.v, amount, mode);
       if (wasAm && !G.S.amateur) G.tab = 'equipo';
       if (r && r.msg) toast(r.msg, !r.ok);
       RC.save();
@@ -1439,16 +1499,22 @@
   };
 
   // Foto del momento para detectar celebraciones (títulos, fichajes, rangos, debut)
-  const snap = (S) => ({ titles: S.pl.titles.length, team: S.pl.teamId, tier: tierIdx(P.rankInfo(S.pl.lp).tier), games: S.pl.stats.career.g });
+  const snap = (S) => ({ titles: S.pl.titles.length, awards: S.pl.awards.length, team: S.pl.teamId, tier: tierIdx(P.rankInfo(S.pl.lp).tier), games: S.pl.stats.career.g });
   const TIER_ORDER = ['iron', 'bronze', 'silver', 'gold', 'plat', 'emerald', 'diamond', 'master', 'gm', 'chall'];
   const tierIdx = (t) => TIER_ORDER.indexOf(t);
   function celebrationsFrom(S, b) {
     const list = [];
-    S.pl.titles.slice(b.titles).forEach((t) => list.push({ kind: 'title', name: t.name }));
+    S.pl.titles.slice(b.titles).forEach((t) => list.push({ kind: 'title', name: t.name, comp: RC.TR.titleComp(t) }));
+    S.pl.awards.slice(b.awards == null ? S.pl.awards.length : b.awards).forEach((a) => list.push({ kind: 'award', name: a.name, award: RC.TR.awardKind(a), fans: a.fans || 0 }));
     if (S.pl.teamId && S.pl.teamId !== b.team) list.push({ kind: 'team', tid: S.pl.teamId });
     const ti = tierIdx(P.rankInfo(S.pl.lp).tier);
     if (ti > b.tier && ti >= 3) list.push({ kind: 'rank', tier: P.rankInfo(S.pl.lp).tier, name: P.rankInfo(S.pl.lp).name });
     if (!b.games && S.pl.stats.career.g > 0) list.push({ kind: 'debut' });
+    // Resúmenes de split y de temporada (al final)
+    (S.pendingRecaps || []).splice(0).forEach((r) => {
+      if (r.type === 'split') list.push({ kind: 'recapSplit', r });
+      else ['comps', 'stats', 'evo'].forEach((page, i) => list.push({ kind: 'recapYear', r, page, i }));
+    });
     return list;
   }
   function showCelebrations(list, then) {
@@ -1457,8 +1523,9 @@
     G.modal = celebModal;
     G.modalCls = 'celeb';
     const c = list[0];
-    RC.FX.sfx(c.kind === 'title' ? 'title' : 'level');
-    if (c.kind === 'title' || c.kind === 'team') G.afterRender = () => RC.FX.confetti(document.querySelector('.modal.celeb'));
+    G.modalCls = /^recap/.test(c.kind) ? 'celeb recap' : 'celeb';
+    RC.FX.sfx(c.kind === 'title' || c.kind === 'award' ? 'title' : /^recap/.test(c.kind) ? 'beep' : 'level');
+    if (c.kind === 'title' || c.kind === 'team' || c.kind === 'award') G.afterRender = () => RC.FX.confetti(document.querySelector('.modal.celeb'));
     RC.render();
   }
   function celebModal() {
@@ -1466,9 +1533,14 @@
     const ch = RC.FX.mainChamp(S);
     const art = ch ? `<img class="cel-art" src="${RC.FX.splash(ch)}" alt="">` : '';
     let inner = '';
+    if (/^recap/.test(c.kind)) return recapPage(S, c);
     if (c.kind === 'title') {
-      const big = /^(Worlds|MSI|Esports World Cup|First Stand)/.test(c.name);
-      inner = `${RC.FX.trophy(big ? 140 : 110)}<span class="cel-k">${big ? '¡Campeones internacionales!' : '¡Campeones!'}</span><h1>${esc(c.name)}</h1><p>${esc(S.pl.name)} levanta el trofeo.</p>`;
+      const comp = c.comp || 'other';
+      const big = RC.TR.isIntl(comp) && comp !== 'emea';
+      inner = `${comp !== 'other' ? RC.TR.emblem(comp, big ? 170 : 140) : RC.FX.trophy(130)}<span class="cel-k">${big ? '¡Campeones internacionales!' : '¡Campeones!'}</span><h1>${esc(c.name)}</h1><p>${esc(S.pl.name)} levanta el trofeo.</p>`;
+    } else if (c.kind === 'award') {
+      const A = RC.TR.award(c.award);
+      inner = `${RC.TR.emblem('award:' + (A ? A.id : 'mvp'), 170)}<span class="cel-k">Premio individual</span><h1>${esc(c.name)}</h1>${c.fans ? `<p class="cel-fans">+${U.num(c.fans)} seguidores</p>` : ''}<p>${esc(A ? A.desc : '')}</p>`;
     } else if (c.kind === 'team') {
       const t = S.world.teams[c.tid];
       inner = `${teamLogo(t, 150)}<span class="cel-k">Nuevo equipo</span><h1>${esc(t.name)}</h1><p>${esc(C.LEAGUES[t.league].full)}</p>`;
@@ -1479,6 +1551,38 @@
       inner = `${t ? teamLogo(t, 120) : ''}<span class="cel-k">Debut profesional</span><h1>${esc(S.pl.name)}</h1><p>Tu primera partida oficial${t ? ' con ' + esc(t.name) : ''}.</p>`;
     }
     return `<div class="cel">${art}<div class="cel-shade"></div><div class="cel-in">${inner}<button class="btn primary lg" data-act="celebNext">Continuar</button></div></div>`;
+  }
+
+  // ----- Resúmenes -----
+  const placeTxt = (p) => (p === 1 ? 'Campeón' : p === 2 ? 'Subcampeón' : p ? p + 'º' : '—');
+  function recapPage(S, c) {
+    const r = c.r;
+    const t = r.teamId && S.world.teams[r.teamId];
+    const st = r.st || { g: 0 };
+    const kda = st.d ? ((st.k + st.a) / st.d).toFixed(2) : '—';
+    const head = (k, h) => `<div class="rcp-h">${t ? teamLogo(t, 44) : ''}<div><span class="cel-k">${k}</span><h1>${h}</h1></div></div>`;
+    const nums = `<div class="rcp-kv"><div><small>Partidas</small><b>${st.g}</b></div><div><small>Victorias</small><b>${st.g ? Math.round((st.w / st.g) * 100) : 0}%</b></div><div><small>KDA</small><b>${kda}</b></div><div><small>Nota media</small><b>${st.g ? (st.r / st.g).toFixed(1) : '—'}</b></div><div><small>MVP de partido</small><b>${st.mvp || 0}</b></div><div><small>Pentakills</small><b>${st.penta || 0}</b></div></div>`;
+    let body = '';
+    if (c.kind === 'recapSplit') {
+      body = `${head(`Resumen del ${esc(r.split)} ${r.year}`, `${esc(C.LEAGUES[r.comp] ? C.LEAGUES[r.comp].name : '')} ${esc(r.split)}`)}
+        <div class="rcp-place ${r.place === 1 ? 'won' : ''}">${RC.TR.emblem(r.comp, 84, r.place !== 1)}<div><small>Puesto final</small><b>${placeTxt(r.place)}</b><span class="small muted">${esc(r.team)}</span></div></div>
+        ${nums}<p class="small" style="margin:10px 0 0">MVP del split: <b class="gold">${esc(r.mvpName || '—')}</b>${r.awards.length ? ` · Tus premios: <b class="gold">${r.awards.map(esc).join(', ')}</b>` : ''}</p>`;
+    } else if (c.page === 'comps') {
+      body = `${head(`Resumen de la temporada ${r.year} · 1/3`, 'Competiciones')}
+        <div class="rcp-comps">${r.comps.map((x) => `<div class="rcp-c ${x.won ? 'won' : ''}">${x.comp ? RC.TR.emblem(x.comp, 54, !x.won) : ''}<div><b>${esc(x.name)}</b><small class="muted">${x.g} partidas · ${x.w}-${x.g - x.w}</small></div><span class="rcp-res">${x.won ? 'Campeón' : esc(x.txt === 'campeón' ? 'Campeón' : x.txt || '—')}</span></div>`).join('') || '<p class="muted">Sin competiciones oficiales.</p>'}</div>
+        <p class="small" style="margin:10px 0 0">${r.titles ? `<b class="gold">${r.titles} título${r.titles > 1 ? 's' : ''}</b> esta temporada.` : 'Ningún título esta temporada.'}</p>`;
+    } else if (c.page === 'stats') {
+      body = `${head(`Resumen de la temporada ${r.year} · 2/3`, 'Tus números')}${nums}
+        ${r.champs.length ? `<h3 style="margin:14px 0 8px">Campeones más usados</h3><div class="row" style="gap:14px">${r.champs.map(([id, n]) => `<div style="text-align:center">${champImg(id, 52)}<div class="small">${esc(D.champName(id))}</div><div class="small muted num">${n} partidas</div></div>`).join('')}</div>` : ''}
+        <h3 style="margin:14px 0 8px">Premios</h3>${r.awards.length ? `<div class="row" style="gap:6px;flex-wrap:wrap">${r.awards.map((a) => `<span class="badge gold">${esc(a)}</span>`).join('')}</div>` : '<p class="small muted" style="margin:0">Ninguno esta vez.</p>'}`;
+    } else {
+      const ev = r.evo, d = (a, b, f) => `<span class="evo-v">${a == null ? `<b>${f(b)}</b>` : `<span class="muted">${f(a)}</span><span class="muted">→</span><b>${f(b)}</b><span class="${b > a ? 'good' : b < a ? 'bad' : 'muted'}">${b > a ? '▲' : b < a ? '▼' : '='}</span>`}</span>`;
+      body = `${head(`Resumen de la temporada ${r.year} · 3/3`, 'Evolución y nota')}
+        <div class="rcp-grade g-${r.grade}"><b>${r.grade}</b><span>Nota de la temporada</span></div>
+        <div class="rcp-evo"><div><small>Media</small>${d(ev.ovr[0], ev.ovr[1], (v) => v.toFixed(1))}</div><div><small>Rango SoloQ</small>${d(ev.lp[0], ev.lp[1], (v) => P.rankInfo(v).name)}</div><div><small>Seguidores</small>${d(ev.fans[0], ev.fans[1], U.num)}</div><div><small>Dinero</small>${d(ev.money[0], ev.money[1], U.money)}</div></div>
+        ${r.top.length ? `<h3 style="margin:14px 0 8px">Mejores jugadores del año${r.myPos ? ` · tú: <span class="gold">${r.myPos}º</span>` : ''}</h3><div class="rcp-top">${r.top.map((x) => `<div class="${x.me ? 'me' : ''}"><span class="num">${x.pos}</span><b>${esc(x.name)}</b><small class="muted">${C.ROLE_ES[x.role]} · ${esc(x.team)}</small></div>`).join('')}</div>` : ''}`;
+    }
+    return `<div class="rcp">${body}<div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn primary" data-act="celebNext">Continuar</button></div></div>`;
   }
 
   function doAdvance() {
@@ -1497,7 +1601,7 @@
       } else G.modal = null;
       RC.render();
     };
-    showCelebrations(G.S.over ? [] : celebrationsFrom(G.S, before), showReport);
+    showCelebrations(celebrationsFrom(G.S, before), showReport);
   }
 
   // ---------- Minijuegos ----------
@@ -1685,6 +1789,7 @@
     const pend0 = new Set(RC.EV.pending(S).map((m) => m.id));
     const off0 = new Set(S.offers.map((o) => o.id)), sp0 = new Set(S.sponsorOffers.map((o) => o.id));
     const titles0 = S.pl.titles.length;
+    const snap0 = snap(S);
     const startPhase = S.cal[S.turn] && S.cal[S.turn].phase, startYear = S.year, wasAm = S.amateur;
     const log = [];
     const auto = S.pl.ffAuto || {};
@@ -1727,8 +1832,7 @@
     if (!reason && guard >= 80) reason = 'Pausa de seguridad tras muchos turnos.';
     RC.save();
     RC.cloudPush();
-    G.modal = () => ffSummary(log, reason, last, autoLog);
-    RC.render();
+    showCelebrations(celebrationsFrom(S, snap0), () => { G.modalCls = ''; G.modal = () => ffSummary(log, reason, last, autoLog); RC.render(); });
   }
   function ffSummary(log, reason, last, autoLog = []) {
     const S = G.S;

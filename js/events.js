@@ -10,7 +10,8 @@
   const morale = (S, v) => (S.pl.morale = U.clamp(S.pl.morale + v, 0, 100));
   const energy = (S, v) => (S.pl.energy = U.clamp(S.pl.energy + v, 0, 100));
   const rel = (S, v) => (S.pl.clubRel = U.clamp((S.pl.clubRel == null ? 55 : S.pl.clubRel) + v, 0, 100));
-  const fansPct = (S, pct, min = 0) => { const n = Math.round(Math.max(min, S.pl.fans * pct)); S.pl.fans = Math.max(0, S.pl.fans + n); return n; };
+  // Las ganancias en % se frenan con audiencias enormes (las pérdidas no)
+  const fansPct = (S, pct, min = 0) => { const n = Math.round(Math.max(min, (S.pl.fans * pct) / (pct > 0 ? 1 + S.pl.fans / 5000000 : 1))); S.pl.fans = Math.max(0, S.pl.fans + n); return n; };
   const money = (S, v) => { S.pl.money += v; if (v > 0) S.pl.earned += v; };
   const teammates = (S) => { const t = P.team(S); return t ? C.ROLES.filter((r) => t.roster[r] !== 'USER').map((r) => S.world.players[t.roster[r]]).filter(Boolean) : []; };
   const nowText = (S) => RC.Season.turnDate(S).text;

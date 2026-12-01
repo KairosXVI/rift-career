@@ -213,6 +213,7 @@
     const t = S.cal[S.turn];
     const endYear = S.year + offer.years - (t.phase === 'off' ? 0 : 1);
     P.joinTeam(S, offer.teamId, { salary: offer.salary, endYear });
+    P.markYearStart(S);
     S.offers = [];
     const team = P.team(S);
     news(S, `¡Firmas tu primer contrato profesional con ${team.name}! Con ${S.pl.age} años das el salto.`, 'good');
@@ -220,8 +221,9 @@
   };
 
   P.startPro = function (S, offer) {
-    P.joinTeam(S, offer.teamId, { salary: offer.salary, endYear: S.year + offer.years - 1 });
+    P.joinTeam(S, offer.teamId, { salary: offer.salary, endYear: S.year + offer.years - 1, bonus: Math.max(500, Math.round(offer.salary * 0.04 / 500) * 500) });
     S.startOffers = null;
+    P.markYearStart(S);
     const team = P.team(S);
     news(S, `Firmas con ${team.name} (${C.LEAGUES[team.league].name}). Empieza tu carrera profesional.`, 'good');
     S.pl.history.push({ year: S.year, text: `Empieza su carrera en ${team.name} con 16 años.` });
@@ -290,7 +292,7 @@
     } else if (id === 'stream') {
       const cm = 1 + P.staffEff(S, 'cm');
       // Los seguidores crecen en proporción a tu audiencia (frenando un poco en cifras enormes)
-      const rate = 0.006 / (1 + pl.fans / 8000000);
+      const rate = 0.006 / (1 + pl.fans / 3000000);
       const fans = Math.round((15 + P.ovr(S) * 0.5 + pl.fans * rate) * U.rand(0.6, 1.4) * cm * (S.amateur ? 0.6 : 1) * (1 + P.luck(S) / 50));
       // El dinero es proporcional a la audiencia: con 10 M de seguidores, unos 20.000 € por stream
       const money = Math.round(((S.amateur ? 10 : 30) + pl.fans * 0.002 * (S.amateur ? 0.4 : 1)) * U.rand(0.8, 1.2) * (1 + P.staffEff(S, 'cm') * 0.3));
@@ -397,6 +399,9 @@
         st.g++; st.w += g.win ? 1 : 0; st.k += g.k; st.d += g.d; st.a += g.a; st.cs += g.cs; st.r += g.rating;
       }
       pl.stats.champs[g.champ] = (pl.stats.champs[g.champ] || 0) + 1;
+      const yc = ((pl.stats.yearChamps = pl.stats.yearChamps || {})[S.year] = pl.stats.yearChamps[S.year] || {});
+      yc[g.champ] = (yc[g.champ] || 0) + 1;
+      if (g.penta) ss.penta = (ss.penta || 0) + 1;
       if (g.penta) {
         pl.stats.career.penta = (pl.stats.career.penta || 0) + 1;
         const pf = Math.round(2000 + Math.sqrt(pl.fans) * 20);
@@ -438,15 +443,38 @@
     return total / C.ATTRS.length;
   };
 
-  P.addTitle = function (S, name, fans, prize, boost = 0.5) {
+  P.addTitle = function (S, name, fans, prize, boost = 0.5, meta = {}) {
     const b = P.boostAll(S, boost);
-    S.pl.titles.push({ year: S.year, name });
-    S.pl.fans += fans;
-    S.pl.money += prize;
-    S.pl.earned += prize;
-    S.pl.morale = Math.min(100, S.pl.morale + 15);
+    const pl = S.pl;
+    pl.titles.push({ year: S.year, name, comp: meta.comp, split: meta.split });
+    pl.fans += fans;
+    pl.money += prize;
+    pl.earned += prize;
+    pl.morale = Math.min(100, pl.morale + 15);
     news(S, `¡CAMPEONES! Ganas ${name}. +${U.money(prize)} en premios y +${b.toFixed(1)} a todos tus atributos.`, 'good');
-    S.pl.history.push({ year: S.year, text: `Campeón: ${name}.` });
+    pl.history.push({ year: S.year, text: `Campeón: ${name}.` });
+    // Prima por título del contrato
+    const c = pl.contract;
+    if (c && c.bonus && meta.comp && RC.TR) {
+      const bonus = Math.round(c.bonus * RC.TR.bonusMult(meta.comp));
+      pl.money += bonus;
+      pl.earned += bonus;
+      pl.bonusEarned = (pl.bonusEarned || 0) + bonus;
+      news(S, `Prima por título de tu contrato: +${U.money(bonus)}.`, 'good');
+    }
+  };
+
+  // Premio individual: se guarda, da seguidores (más cuantos más tengas) y sale en pantalla grande
+  P.addAward = function (S, kind, name, meta = {}) {
+    const pl = S.pl;
+    const fans = RC.TR ? RC.TR.awardFans(S, kind, meta.tier || 1) : 10000;
+    pl.awards.push({ year: S.year, name, kind, comp: meta.comp, fans });
+    pl.fans += fans;
+    pl.morale = Math.min(100, pl.morale + 8);
+    let b = 0;
+    if (meta.boost) b = P.boostAll(S, meta.boost);
+    news(S, `${meta.text || `Premio: ${name}.`} +${U.num(fans)} seguidores${b ? ` y +${b.toFixed(1)} a todos tus atributos` : ''}.`, 'good');
+    pl.history.push({ year: S.year, text: `Premio: ${name}.` });
   };
 
   P.onSplitEnd = function (S, phase, lg, place, LS) {
@@ -458,21 +486,23 @@
     const team = P.team(S);
     const splitName = `${L.name} ${RC.Season.SPLIT_NAME[phase].replace(' Split', '')} ${S.year}`;
     if (st) st.place = place;
-    if (place === 1) P.addTitle(S, splitName, Math.round(25000 / L.tier), Math.round(L.salary * 0.15));
+    if (place === 1) P.addTitle(S, splitName, Math.round(25000 / L.tier), Math.round(L.salary * 0.15), 0.5, { comp: lg, split: RC.Season.SPLIT_NAME[phase].replace(' Split', '') });
     else if (place === 2) { pl.money += Math.round(L.salary * 0.05); news(S, `Subcampeones de la ${L.name}.`); }
+    const awards0 = pl.awards.length;
     if (st && st.g >= 6) {
       // El MVP y el equipo ideal salen de las estadísticas reales del split
       if (LS && LS.mvp === 'USER') {
-        pl.awards.push({ year: S.year, name: `MVP de la ${splitName}` });
-        pl.fans += Math.round(15000 / L.tier);
-        const b = P.boostAll(S, 0.6);
-        news(S, `Te nombran MVP de la ${splitName}. +${b.toFixed(1)} a todos tus atributos.`, 'good');
+        P.addAward(S, 'mvp', `MVP de la ${splitName}`, { comp: lg, tier: L.tier, boost: 0.6, text: `Te nombran MVP de la ${splitName}.` });
       } else if (LS && LS.allPro && LS.allPro[pl.role] === 'USER') {
-        pl.awards.push({ year: S.year, name: `Equipo ideal de la ${splitName}` });
-        const b = P.boostAll(S, 0.3);
-        news(S, `Entras en el equipo ideal de la ${splitName}. +${b.toFixed(1)} a todos tus atributos.`, 'good');
+        P.addAward(S, 'allpro', `Equipo ideal de la ${splitName}`, { comp: lg, tier: L.tier, boost: 0.3, text: `Entras en el equipo ideal de la ${splitName}.` });
       }
     }
+    // Resumen del split
+    const mvpName = LS && LS.mvp ? (LS.mvp === 'USER' ? pl.name : (S.world.players[LS.mvp] || {}).name || '') : '';
+    (S.pendingRecaps = S.pendingRecaps || []).push({
+      type: 'split', year: S.year, split: RC.Season.SPLIT_NAME[phase].replace(' Split', ''), comp: lg, place, team: team ? team.name : '', teamId: team ? team.id : null,
+      st: st ? { g: st.g, w: st.w, k: st.k, d: st.d, a: st.a, r: st.r, mvp: st.mvp, penta: st.penta || 0 } : null, mvpName, awards: pl.awards.slice(awards0).map((a) => a.name),
+    });
     pl.history.push({ year: S.year, text: `${RC.Season.SPLIT_NAME[phase]}: ${place}º en la ${L.name} con ${team ? team.name : '—'}${st && st.g ? ` · nota media ${avg.toFixed(1)}` : ''}.` });
   };
 
@@ -511,7 +541,7 @@
     const FANS = { worlds: 400000, msi: 150000, ewc: 200000, fs: 80000, emea: 30000 };
     const PRIZE = { worlds: 150000, msi: 60000, ewc: 250000, fs: 40000, emea: 8000 };
     const BOOST = { worlds: 1.2, msi: 0.8, ewc: 0.8, fs: 0.6, emea: 0.4 };
-    if (place === 1) P.addTitle(S, nm, FANS[id] || 30000, PRIZE[id] || 8000, BOOST[id] || 0.4);
+    if (place === 1) P.addTitle(S, nm, FANS[id] || 30000, PRIZE[id] || 8000, BOOST[id] || 0.4, { comp: id });
     else {
       const prize = Math.round((PRIZE[id] || 8000) * 0.4 / place);
       pl.money += prize;
@@ -519,14 +549,18 @@
       news(S, `${name}: ${txt}. +${U.money(prize)} en premios.`, place <= 2 ? 'good' : '');
     }
     pl.history.push({ year: S.year, text: `${nm}: ${txt}.` });
+    (pl.intlRes = pl.intlRes || []).push({ year: S.year, comp: id, place, txt });
+    // MVP del MSI y de First Stand
+    if ((id === 'msi' || id === 'fs') && place === 1) {
+      const st = pl.stats.seasons[`${S.year} ${name}`];
+      if (st && st.g && st.r / st.g >= 7.3 && U.chance(0.5)) P.addAward(S, id === 'msi' ? 'msimvp' : 'fsmvp', `MVP ${id === 'msi' ? 'del MSI' : 'de First Stand'} ${S.year}`, { comp: id, boost: id === 'msi' ? 0.7 : 0.5, text: `¡Eres el MVP ${id === 'msi' ? 'del MSI' : 'de First Stand'} ${S.year}!` });
+    }
     if (id === 'worlds' && place === 1) {
       pl.skinPending = S.year;
       if (RC.EV) RC.EV.msg(S, { skin: true, from: { name: 'Riot Games', kind: 'system' }, title: '¡Tienes skin de campeón del mundo!', text: `Como campeón de las Worlds ${S.year}, Riot hará una skin conmemorativa. Elige el campeón.` });
       const st = pl.stats.seasons[`${S.year} Worlds`];
       if (st && st.g && st.r / st.g >= 7.4 && U.chance(0.5)) {
-        pl.awards.push({ year: S.year, name: `MVP de las Worlds ${S.year}` });
-        const b = P.boostAll(S, 1);
-        news(S, `¡Eres el MVP de las Worlds ${S.year}! +${b.toFixed(1)} a todos tus atributos.`, 'good');
+        P.addAward(S, 'wmvp', `MVP de las Worlds ${S.year}`, { comp: 'worlds', boost: 1, text: `¡Eres el MVP de las Worlds ${S.year}!` });
       }
     }
   };
@@ -548,6 +582,7 @@
       id: U.uid(), teamId: tid, salary: Math.max(500, offered), max, years: opts.years || U.randInt(1, 3),
       attempts: 3, expires: S.turn + (opts.ttl || 3), renewal: !!opts.renewal, academy: !!opts.academy, year: S.year,
       promo: !!opts.promo,
+      bonus: S.amateur ? 0 : Math.max(500, Math.round((base * U.rand(0.03, 0.05)) / 500) * 500),
       buyout: !opts.renewal && !opts.promo && S.pl.contract && S.pl.contract.endYear > S.year && S.pl.teamId !== tid ? S.pl.contract.buyout || S.pl.contract.salary * 2 : 0,
     };
     S.offers.push(offer);
@@ -602,10 +637,17 @@
     return { ok: true, msg: `${team.name} está interesado y te envía una oferta.` };
   };
 
-  P.negotiate = function (S, offerId, amount) {
+  // Tipos de contrato: más prima por títulos a cambio de menos sueldo, o todo fijo
+  P.CONTRACT_MODES = {
+    normal: { name: 'Equilibrado', sal: 1, bonus: 1, desc: 'Sueldo y prima por título normales.' },
+    prima: { name: 'Más prima', sal: 0.88, bonus: 3, desc: 'Cobras menos fijo, pero cada título vale el triple.' },
+    fijo: { name: 'Todo fijo', sal: 1.06, bonus: 0, desc: 'Algo más de sueldo y ninguna prima por títulos.' },
+  };
+  P.negotiate = function (S, offerId, amount, mode = 'normal') {
     const o = S.offers.find((x) => x.id === offerId);
     if (!o) return { ok: false, msg: 'La oferta ya no existe.' };
-    if (amount <= o.max) return P.acceptOffer(S, offerId, Math.round(amount));
+    const M = P.CONTRACT_MODES[mode] || P.CONTRACT_MODES.normal;
+    if (amount <= o.max * M.sal) return P.acceptOffer(S, offerId, Math.round(amount), mode);
     o.attempts--;
     if (o.attempts <= 0) {
       S.offers = S.offers.filter((x) => x !== o);
@@ -614,11 +656,13 @@
     return { ok: false, msg: amount > o.max * 1.15 ? 'Muy por encima de lo que pueden pagar.' : 'Se acercan, pero no llegan a esa cifra.' };
   };
 
-  P.acceptOffer = function (S, offerId, salary) {
+  P.acceptOffer = function (S, offerId, salary, mode = 'normal') {
     const o = S.offers.find((x) => x.id === offerId);
     if (!o) return { ok: false, msg: 'La oferta ya no existe.' };
     const team = S.world.teams[o.teamId];
-    const sal = salary || o.salary;
+    const M = P.CONTRACT_MODES[mode] || P.CONTRACT_MODES.normal;
+    const sal = salary || Math.round((o.salary * M.sal) / 500) * 500;
+    const bonus = Math.round(((o.bonus || 0) * M.bonus) / 100) * 100;
     if (S.amateur) {
       P.enterPro(S, Object.assign({}, o, { salary: sal }));
       return { ok: true, msg: `Firmado con ${team.name}.` };
@@ -626,11 +670,11 @@
     const t = S.cal[S.turn];
     const endYear = S.year + o.years - (t && t.phase === 'off' ? 0 : 1);
     if (o.renewal) {
-      S.pl.contract = { salary: sal, endYear };
+      S.pl.contract = { salary: sal, endYear, bonus };
       news(S, `Renuevas con ${team.name} hasta ${endYear} por ${U.money(sal)} al año.`, 'good');
     } else {
       const prev = P.team(S);
-      P.joinTeam(S, o.teamId, { salary: sal, endYear });
+      P.joinTeam(S, o.teamId, { salary: sal, endYear, bonus });
       news(S, `¡Fichas por ${team.name} (${C.LEAGUES[team.league].name})! ${U.money(sal)} al año hasta ${endYear}.`, 'good');
       S.pl.history.push({ year: S.year, text: `Ficha por ${team.name} (${C.LEAGUES[team.league].name})${prev ? ` desde ${prev.name}` : ''}.` });
     }
@@ -961,8 +1005,86 @@
     if (t.phase === 'pre' && t.round === 0) report.events.push(`Empieza la temporada ${S.year}.`);
   }
 
+  // Ranking mundial del año: nivel + resultados de la temporada
+  P.yearRanking = function (S) {
+    const y = S.year;
+    const h = (RC.Season.hist(S).years[y]) || { leagues: {}, intl: {} };
+    const bonusTeam = {};
+    const addB = (name, v) => { if (name) bonusTeam[name] = (bonusTeam[name] || 0) + v; };
+    const IB = { worlds: [4, 2], msi: [2.5, 1], ewc: [1.2, 0.5], fs: [1.2, 0.5], emea: [0.5, 0.2] };
+    Object.entries(h.intl || {}).forEach(([id, x]) => { const b = IB[id] || [1, 0.4]; addB(x.champ, b[0]); addB(x.runner, b[1]); });
+    Object.entries(h.leagues || {}).forEach(([lg, L]) => { const T = C.LEAGUES[lg] ? C.LEAGUES[lg].tier : 5; Object.values(L).forEach((x) => addB(x.champ, T <= 2 ? 1.5 : T === 3 ? 1 : 0.4)); });
+    const list = Object.values(S.world.players).filter((p) => p.team && S.world.teams[p.team] && C.LEAGUES[S.world.teams[p.team].league].tier <= 4)
+      .map((p) => ({ name: p.name, role: p.role, team: S.world.teams[p.team].name, score: W.ovr(p) + (bonusTeam[S.world.teams[p.team].name] || 0) }));
+    if (!S.amateur && S.pl.teamId) {
+      const pl = S.pl;
+      const yr = Object.entries(pl.stats.seasons).filter(([k]) => k.startsWith(y + ' ')).map(([, v]) => v);
+      const g = U.sum(yr.map((x) => x.g)), r = U.sum(yr.map((x) => x.r));
+      let sc = P.ovr(S) + (g ? (r / g - 7) * 2 : -3);
+      pl.titles.filter((t) => t.year === y).forEach((t) => { const c = RC.TR.titleComp(t); sc += IB[c] ? IB[c][0] : (C.LEAGUES[c] && C.LEAGUES[c].tier <= 2 ? 1.5 : 0.8); });
+      sc += pl.awards.filter((a) => a.year === y && ['mvp', 'wmvp', 'msimvp', 'fsmvp'].includes(RC.TR.awardKind(a))).length;
+      const t = P.team(S);
+      list.push({ name: pl.name, role: pl.role, team: t ? t.name : '', score: sc, me: true });
+    }
+    // Que un mismo equipo no copie todo el top: el 3º, 4º y 5º de una plantilla pierden algo de nota
+    list.sort((a, b) => b.score - a.score);
+    const perTeam = {};
+    list.forEach((x) => { const n = (perTeam[x.team] = (perTeam[x.team] || 0) + 1); if (n > 2 && !x.me) x.score -= (n - 2) * 1.6; });
+    return list.sort((a, b) => b.score - a.score).slice(0, 20).map((x, i) => Object.assign(x, { pos: i + 1 }));
+  };
+
+  function yearEndAwards(S) {
+    const pl = S.pl, y = S.year;
+    if (S.amateur || !pl.teamId) return null;
+    const yr = Object.entries(pl.stats.seasons).filter(([k]) => k.startsWith(y + ' ')).map(([, v]) => v);
+    const g = U.sum(yr.map((x) => x.g)), r = U.sum(yr.map((x) => x.r));
+    // Novato del año (una vez en la carrera)
+    if (!pl.rookieYear && g >= 10) {
+      pl.rookieYear = y;
+      if (r / g >= 6.9 || pl.titles.some((t) => t.year === y)) P.addAward(S, 'rookie', `Novato del año ${y}`, { boost: 0.4, text: `Te eligen novato del año ${y}.` });
+    }
+    const rank = P.yearRanking(S);
+    const me = rank.find((x) => x.me);
+    if (me && me.pos === 1) P.addAward(S, 'poy', `Jugador del año ${y}`, { boost: 0.8, text: `¡Eres el mejor jugador del mundo de ${y}!` });
+    else if (me) P.addAward(S, 'top20', `Top 20 del año ${y} (${me.pos}º)`, { text: `Entras en el top 20 mundial de ${y}: puesto ${me.pos}.` });
+    return rank;
+  }
+
+  function yearRecap(S, rank) {
+    const pl = S.pl, y = S.year;
+    const yr = Object.entries(pl.stats.seasons).filter(([k]) => k.startsWith(y + ' '));
+    const sum = (f) => U.sum(yr.map(([, v]) => v[f] || 0));
+    const comps = yr.map(([k, v]) => {
+      const nm = k.slice(String(y).length + 1);
+      const sp = /Split$/.test(nm) ? nm.replace(' Split', '') : null;
+      const ix = RC.TR.INTL.find((x) => x.name === nm);
+      const intl = ix ? (pl.intlRes || []).find((x) => x.year === y && x.comp === ix.id) : null;
+      const comp = sp ? (C.LEAGUES[v.league] ? v.league : (P.team(S) ? P.team(S).league : '')) : ix ? ix.id : '';
+      const won = pl.titles.some((t) => t.year === y && RC.TR.titleComp(t) === comp && (!sp || RC.TR.titleSplit(t) === sp));
+      return { name: sp ? `${C.LEAGUES[comp] ? C.LEAGUES[comp].name : ''} ${sp}` : nm, comp, place: intl ? intl.place : v.place || null, txt: intl ? intl.txt : v.place ? `${v.place}º` : '', won, g: v.g, w: v.w, team: v.team };
+    });
+    const st = { g: sum('g'), w: sum('w'), k: sum('k'), d: sum('d'), a: sum('a'), r: sum('r'), mvp: sum('mvp'), penta: sum('penta') };
+    const ys = pl.yearStart && pl.yearStart.year === y ? pl.yearStart : {};
+    const champs = Object.entries((pl.stats.yearChamps || {})[y] || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const titles = pl.titles.filter((t) => t.year === y).length;
+    const awards = pl.awards.filter((a) => a.year === y).map((a) => a.name);
+    let pts = titles * 2 + awards.length + (st.g ? (st.r / st.g - 6.8) * 3 : 0) + (st.g ? (st.w / st.g - 0.5) * 6 : 0);
+    if (pl.titles.some((t) => t.year === y && RC.TR.titleComp(t) === 'worlds')) pts += 6;
+    const grade = pts >= 12 ? 'S' : pts >= 7 ? 'A' : pts >= 3.5 ? 'B' : pts >= 1 ? 'C' : 'D';
+    const me = rank ? rank.find((x) => x.me) : null;
+    return { type: 'year', year: y, team: P.team(S) ? P.team(S).name : '', teamId: pl.teamId, comps, st, champs, titles, awards, grade,
+      top: rank ? rank.slice(0, 5).map((x) => ({ name: x.name, team: x.team, role: x.role, pos: x.pos, me: !!x.me })) : [], myPos: me ? me.pos : null,
+      evo: { ovr: [ys.ovr, P.ovr(S)], lp: [ys.lp, pl.lp], fans: [ys.fans, pl.fans], money: [ys.money, pl.money] } };
+  }
+  P.markYearStart = (S) => { const pl = S.pl; pl.yearStart = { year: S.year, ovr: P.ovr(S), lp: pl.lp, fans: pl.fans, money: pl.money }; };
+
   function newYear(S, report) {
     const pl = S.pl;
+    if (!S.amateur && pl.teamId) {
+      const rank = yearEndAwards(S);
+      (S.pendingRecaps = S.pendingRecaps || []).push(yearRecap(S, rank));
+      S.pendingRecaps = S.pendingRecaps.slice(-6);
+    }
     // Contrato acabado sin renovar
     if (pl.contract && pl.contract.endYear <= S.year) P.leaveTeam(S);
     S.year++;
@@ -989,12 +1111,18 @@
     S.offers.forEach((o) => (o.expires -= S.cal.length));
     S.sponsorOffers.forEach((o) => (o.expires -= S.cal.length));
     news(S, `Empieza ${S.year}. Tienes ${pl.age} años.`);
+    P.markYearStart(S);
     if (pl.age >= 36) endCareer(S, 'Con 36 años decides colgar el ratón.');
   }
 
   function endCareer(S, why) {
     S.over = true;
     S.overReason = why;
+    if (RC.TR && !S.amateur) {
+      const h = RC.TR.hofScore(S);
+      S.hof = { score: h.score, need: h.need, in: h.score >= h.need };
+      if (S.hof.in) P.addAward(S, 'hof', 'Salón de la fama', { text: 'Ingresas en el Salón de la fama del League of Legends.' });
+    }
     news(S, why, 'bad');
     P.saveHallOfFame(S);
   }

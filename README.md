@@ -39,6 +39,14 @@ Química con tus compañeros (sube con scrims y victorias, baja con peleas), Fir
 - Cada stream te da seguidores en proporción a tu audiencia y dinero según tus seguidores: con 10 M de seguidores un stream ronda los 20.000 €.
 - Con muchos seguidores las marcas compiten por ti: llegan varias ofertas a la vez y puedes **pedir más** (si hay otras marcas interesadas es más fácil que suban; si no, pueden retirarse). Tienes más huecos de patrocinio al pasar de 1 M y 5 M de seguidores.
 
+### Vitrina, premios y resúmenes
+- **Vitrina de trofeos** (Carrera → Vitrina): las 22 competiciones del juego (Worlds, MSI, EWC, First Stand, EMEA Masters y las 17 ligas) y los 9 premios individuales, cada uno con su trofeo, cuántas veces lo has ganado y en qué años.
+- **Premios individuales** en pantalla grande, con seguidores según el premio: equipo ideal, MVP de liga, MVP del MSI, de First Stand y de las Worlds, novato del año, top 20 mundial y jugador del año.
+- **Resumen de cada split** (puesto, números, MVP del split) y **resumen de temporada** en tres pantallas: competiciones, tus números y campeones, evolución, nota (S a D) y mejores jugadores del año.
+- **Primas por título** en los contratos: elige entre equilibrado, más prima (menos sueldo, prima ×3) o todo fijo. Ligas ×1, First Stand y EWC ×2, MSI ×3, Worlds ×6.
+- **Tú y las leyendas**: tu palmarés de Worlds y MSI comparado con los campeones reales hasta 2025 más lo que ganen en tu partida.
+- **Salón de la fama**: al retirarte entras si tu carrera suma suficientes puntos, con ceremonia de ingreso.
+
 ### Apartado visual y sonido
 - Ilustraciones de campeones (splash art de Riot) en la cabecera de Inicio, la carta de jugador, el informe de partido, las celebraciones y el final de carrera.
 - Pantallas especiales al ganar un título, fichar por un equipo, subir de rango o debutar. Iconos de rol, de rango y de acciones; los paneles y partidos usan el color de cada equipo.
