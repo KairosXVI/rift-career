@@ -260,7 +260,7 @@
     return g;
   };
 
-  P.doAction = function (S, id, arg) {
+  P.doAction = function (S, id, arg, mult = 1) {
     const pl = S.pl;
     if (S.over) return { ok: false, msg: 'La carrera ha terminado.' };
     if (P.actionsLeft(S) <= 0) return { ok: false, msg: 'No te quedan acciones esta semana.' };
@@ -270,7 +270,7 @@
     if (cost > 0 && pl.energy < cost) return { ok: false, msg: 'Estás agotado. Descansa antes de entrenar.' };
     let msg = '';
     if (a.stat) {
-      const g = P.trainGain(S, a.stat);
+      const g = P.trainGain(S, a.stat, mult);
       msg = `${C.ATTR_NAME[a.stat]} +${g.toFixed(2)}`;
       if (id === 'scrim') {
         const g2 = P.trainGain(S, 'macro', 0.4);
@@ -289,8 +289,11 @@
       msg = P.playSoloQ(S);
     } else if (id === 'stream') {
       const cm = 1 + P.staffEff(S, 'cm');
-      const fans = Math.round((15 + P.ovr(S) * 0.5 + Math.sqrt(pl.fans) * 0.6) * U.rand(0.6, 1.4) * cm * (S.amateur ? 0.6 : 1) * (1 + P.luck(S) / 50));
-      const money = Math.round(((S.amateur ? 10 : 30) + Math.min(2500, Math.sqrt(pl.fans) * 1.2) * (S.amateur ? 0.4 : 1)) * U.rand(0.8, 1.2));
+      // Los seguidores crecen en proporción a tu audiencia (frenando un poco en cifras enormes)
+      const rate = 0.006 / (1 + pl.fans / 8000000);
+      const fans = Math.round((15 + P.ovr(S) * 0.5 + pl.fans * rate) * U.rand(0.6, 1.4) * cm * (S.amateur ? 0.6 : 1) * (1 + P.luck(S) / 50));
+      // El dinero es proporcional a la audiencia: con 10 M de seguidores, unos 20.000 € por stream
+      const money = Math.round(((S.amateur ? 10 : 30) + pl.fans * 0.002 * (S.amateur ? 0.4 : 1)) * U.rand(0.8, 1.2) * (1 + P.staffEff(S, 'cm') * 0.3));
       pl.fans += fans;
       pl.money += money;
       pl.earned += money;
@@ -298,7 +301,7 @@
       pl.streams++;
       msg = `+${U.num(fans)} seguidores · +${U.money(money)}`;
       if (U.chance(0.06 + P.luck(S) / 200)) {
-        const extra = Math.round(Math.min(pl.fans * U.rand(0.02, 0.05), 40000) + 200);
+        const extra = Math.round(Math.min(pl.fans * U.rand(0.01, 0.03), 300000) + 200);
         pl.fans += extra;
         msg += ` · ¡Clip viral! +${U.num(extra)}`;
       }
@@ -732,7 +735,7 @@
   };
 
   // ---------- Patrocinadores ----------
-  P.maxSponsors = (S) => 3 + P.staffTier(S, 'cm');
+  P.maxSponsors = (S) => 3 + P.staffTier(S, 'cm') + (S.pl.fans >= 1000000 ? 1 : 0) + (S.pl.fans >= 5000000 ? 1 : 0);
   // Valor semanal que una marca pagaría por ti: liga, nivel, fama y títulos
   P.sponsorValue = function (S) {
     const pl = S.pl;
@@ -743,24 +746,51 @@
     const worlds = pl.titles.filter((t) => t.name.startsWith('Worlds')).length;
     v *= 1 + Math.min(0.5, pl.titles.length * 0.04) + worlds * 0.1;
     if (S.amateur) v *= 0.3;
-    return Math.min(25000, v);
+    return Math.min(150000, v);
   };
   P.sponsorLevel = (v) => (v < 300 ? 1 : v < 1500 ? 2 : v < 5000 ? 3 : 4);
 
-  P.genSponsorOffers = function (S) {
+  // Probabilidad de que lleguen marcas esta semana: crece mucho con la fama
+  P.sponsorChance = function (S) {
     const pl = S.pl;
-    if (pl.fans < 3000 || pl.sponsors.length >= P.maxSponsors(S)) return;
+    let c = 0.06 + Math.min(0.5, pl.fans / 4000000) + P.staffTier(S, 'cm') * 0.05 + P.staffTier(S, 'agente') * 0.04;
+    if (!pl.sponsors.length && pl.fans >= 100000) c = Math.max(c, 0.8);
+    return Math.min(0.95, c);
+  };
+  P.genSponsorOffers = function (S, forced) {
+    const pl = S.pl;
+    if (pl.fans < 3000 || pl.sponsors.length >= P.maxSponsors(S) || S.sponsorOffers.length >= 3) return;
+    if (!U.chance(forced ? Math.max(0.6, P.sponsorChance(S)) : P.sponsorChance(S))) return;
     const value = P.sponsorValue(S);
     const lvl = P.sponsorLevel(value);
-    const have = new Set(pl.sponsors.map((s) => s.name).concat(S.sponsorOffers.map((s) => s.name)));
-    let free = C.SPONSOR_BRANDS.filter((b) => !have.has(b.name) && b.level === lvl);
-    if (!free.length) free = C.SPONSOR_BRANDS.filter((b) => !have.has(b.name) && b.level <= lvl);
-    const chance = 0.35 + P.staffTier(S, 'cm') * 0.07 + P.staffTier(S, 'agente') * 0.05;
-    if (!free.length || !U.chance(chance)) return;
-    const b = U.pick(free);
-    const pay = Math.round((value * U.rand(0.8, 1.1) * (1 + P.staffEff(S, 'agente'))) / 10) * 10;
-    S.sponsorOffers.push({ id: U.uid(), name: b.name, kind: b.kind, level: b.level, pay, promos: b.level >= 3 ? 2 : 1, splits: U.randInt(2, 3), expires: S.turn + 4 });
-    news(S, `${b.name} (${C.SPONSOR_LEVELS[b.level].toLowerCase()}) quiere patrocinarte por ${U.money(pay)} a la semana.`, 'good');
+    // Con mucha fama llegan varias marcas a la vez y compiten por ti
+    const n = Math.min(3 - S.sponsorOffers.length, pl.fans >= 5000000 ? 3 : pl.fans >= 1000000 ? 2 : 1);
+    for (let i = 0; i < n; i++) {
+      const have = new Set(pl.sponsors.map((s) => s.name).concat(S.sponsorOffers.map((s) => s.name)));
+      let free = C.SPONSOR_BRANDS.filter((b) => !have.has(b.name) && b.level === lvl);
+      if (!free.length) free = C.SPONSOR_BRANDS.filter((b) => !have.has(b.name) && b.level <= lvl);
+      if (!free.length) break;
+      const b = U.pick(free);
+      const pay = Math.round((value * U.rand(0.8, 1.1) * (1 + P.staffEff(S, 'agente'))) / 10) * 10;
+      S.sponsorOffers.push({ id: U.uid(), name: b.name, kind: b.kind, level: b.level, pay, promos: b.level >= 3 ? 2 : 1, splits: U.randInt(2, 3), expires: S.turn + 4 });
+      news(S, `${b.name} (${C.SPONSOR_LEVELS[b.level].toLowerCase()}) quiere patrocinarte por ${U.money(pay)} a la semana.`, 'good');
+    }
+    if (n > 1) news(S, `${n} marcas compiten por patrocinarte. Puedes pedirles que mejoren la oferta.`, 'good');
+  };
+  // Pedir que mejoren la oferta: con competencia es más fácil
+  P.counterSponsor = function (S, id) {
+    const o = S.sponsorOffers.find((x) => x.id === id);
+    if (!o) return { ok: false, msg: 'La oferta ya no existe.' };
+    if (o.countered) return { ok: false, msg: 'Ya les pediste que mejoraran.' };
+    o.countered = true;
+    const rivals = S.sponsorOffers.length - 1;
+    if (U.chance(rivals > 0 ? 0.75 : 0.4)) {
+      const up = U.rand(rivals > 0 ? 0.15 : 0.08, rivals > 0 ? 0.35 : 0.2);
+      o.pay = Math.round((o.pay * (1 + up)) / 10) * 10;
+      return { ok: true, msg: `${o.name} sube su oferta a ${U.money(o.pay)} por semana${rivals > 0 ? ' para no perderte ante la competencia' : ''}.` };
+    }
+    S.sponsorOffers = S.sponsorOffers.filter((x) => x !== o);
+    return { ok: false, msg: `${o.name} no mejora la oferta y se retira.` };
   };
   P.acceptSponsor = function (S, id) {
     const o = S.sponsorOffers.find((x) => x.id === id);
@@ -927,8 +957,7 @@
     if (t.phase === 'off' && t.round === 3 && pl.contract && pl.contract.endYear <= S.year) {
       // se resuelve al empezar el nuevo año si no renovó
     }
-    if ((t.kind === 'reg' && t.round === 0) || (t.phase === 'pre' && t.round === 0)) P.genSponsorOffers(S);
-    else if (U.chance(0.08)) P.genSponsorOffers(S);
+    P.genSponsorOffers(S, (t.kind === 'reg' && t.round === 0) || (t.phase === 'pre' && t.round === 0));
     if (t.phase === 'pre' && t.round === 0) report.events.push(`Empieza la temporada ${S.year}.`);
   }
 

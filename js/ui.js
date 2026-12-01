@@ -85,8 +85,20 @@
     else if (S.over) html = viewEnd();
     else html = viewGame();
     const y = window.scrollY;
-    $app().innerHTML = html + (G.modal ? `<div class="modal-bg" data-act="closeModalBg"><div class="modal" role="dialog" aria-modal="true">${G.modal()}</div></div>` : '');
+    $app().innerHTML = html + (G.modal ? `<div class="modal-bg" data-act="closeModalBg"><div class="modal ${G.modalCls || ''}" role="dialog" aria-modal="true">${G.modal()}</div></div>` : '');
     window.scrollTo(0, y);
+    // Los números de la barra superior suben o bajan con animación
+    if (S && S.pl) {
+      const now = { ovr: P.ovr(S), money: S.pl.money, fans: S.pl.fans };
+      const prev = G.prevChips;
+      if (prev) {
+        RC.FX.countUp(document.getElementById('chip-ovr'), prev.ovr, now.ovr, (v) => v.toFixed(1));
+        RC.FX.countUp(document.getElementById('chip-money'), prev.money, now.money, (v) => U.money(v));
+        RC.FX.countUp(document.getElementById('chip-fans'), prev.fans, now.fans, (v) => U.num(v));
+      }
+      G.prevChips = now;
+    } else G.prevChips = null;
+    if (G.afterRender) { const f = G.afterRender; G.afterRender = null; f(); }
   };
 
   // ---------- Menú ----------
@@ -162,7 +174,7 @@
             <span class="small muted" style="text-transform:none;letter-spacing:0;font-weight:400">Empiezas en: ${esc(C.LEAGUES[(C.NATIONS.find((n) => n.id === c.nation) || C.NATIONS[0]).home].full)}</span></label>
         </div>
         <h3 style="margin:18px 0 8px">Rol</h3>
-        <div class="opt-grid">${C.ROLES.map((r) => `<button class="opt ${r === c.role ? 'on' : ''}" data-act="cRole" data-v="${r}"><b>${C.ROLE_ES[r]}</b></button>`).join('')}</div>
+        <div class="opt-grid">${C.ROLES.map((r) => `<button class="opt role-opt ${r === c.role ? 'on' : ''}" data-act="cRole" data-v="${r}">${RC.FX.roleIcon(r, 28)}<b>${C.ROLE_ES[r]}</b></button>`).join('')}</div>
         <h3 style="margin:18px 0 8px">Estilo de juego</h3>
         <div class="opt-grid">${C.STYLES.map((s) => `<button class="opt ${s.id === c.style ? 'on' : ''}" data-act="cStyle" data-v="${s.id}"><b>${s.name}</b><small>${s.desc}</small></button>`).join('')}</div>
         <h3 style="margin:18px 0 4px">Tus 3 campeones principales <span class="muted small">(${c.champs.length}/3)</span></h3>
@@ -191,9 +203,9 @@
   function rosterMini(S, t) {
     return `<table><tbody>${C.ROLES.map((r) => {
       const pid = t.roster[r];
-      if (pid === 'USER') return `<tr class="me"><td class="small muted">${C.ROLE_ES[r]}</td><td><b class="gold">${esc(S.pl.name)}</b></td><td class="r num">${P.ovr(S).toFixed(0)}</td></tr>`;
+      if (pid === 'USER') return `<tr class="me"><td class="small muted">${RC.FX.roleIcon(r, 16)} ${C.ROLE_ES[r]}</td><td><b class="gold">${esc(S.pl.name)}</b></td><td class="r num">${P.ovr(S).toFixed(0)}</td></tr>`;
       const p = S.world.players[pid];
-      return `<tr ${r === S.pl.role ? 'style="opacity:.55"' : ''}><td class="small muted">${C.ROLE_ES[r]}</td><td>${p ? esc(p.name) : '—'}${r === S.pl.role ? ' <span class="small muted">(tu puesto)</span>' : ''}</td><td class="r num">${p ? W.ovr(p).toFixed(0) : ''}</td></tr>`;
+      return `<tr ${r === S.pl.role ? 'style="opacity:.55"' : ''}><td class="small muted">${RC.FX.roleIcon(r, 16)} ${C.ROLE_ES[r]}</td><td>${p ? esc(p.name) : '—'}${r === S.pl.role ? ' <span class="small muted">(tu puesto)</span>' : ''}</td><td class="r num">${p ? W.ovr(p).toFixed(0) : ''}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
 
@@ -232,11 +244,12 @@
         <div class="brand">RIFT <span>CAREER</span></div>
         <div class="when"><b>${esc(date.text)}</b><small>${esc(Season.turnLabel(S))}${team ? ' · ' + esc(team.short) : ''}</small></div>
         <div class="chips">
-          <div class="chip" title="Media">${ICON.star}<b>${P.ovr(S).toFixed(1)}</b></div>
-          <div class="chip" title="Dinero">${ICON.coin}<b>${U.money(pl.money)}</b></div>
+          <div class="chip" title="Media">${ICON.star}<b id="chip-ovr">${P.ovr(S).toFixed(1)}</b></div>
+          <div class="chip" title="Dinero">${ICON.coin}<b id="chip-money">${U.money(pl.money)}</b></div>
           <div class="chip" title="Energía">${ICON.bolt}<div class="minibar"><i style="width:${pl.energy}%"></i></div><b>${Math.round(pl.energy)}</b></div>
           <div class="chip" title="Moral">${ICON.heart}<div class="minibar"><i style="width:${pl.morale}%;background:var(--loss)"></i></div><b>${Math.round(pl.morale)}</b></div>
-          <div class="chip" title="Seguidores">${ICON.fans}<b>${U.num(pl.fans)}</b></div>
+          <div class="chip" title="Seguidores">${ICON.fans}<b id="chip-fans">${U.num(pl.fans)}</b></div>
+          <button class="chip snd" data-act="sound" title="${RC.FX.soundOn() ? 'Silenciar' : 'Activar sonido'}" aria-label="Sonido">${RC.FX.soundOn() ? '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" stroke="currentColor" stroke-width="2" fill="none"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6" stroke="currentColor" stroke-width="2"/></svg>'}</button>
         </div>
       </div>
       <nav class="tabs" aria-label="Secciones">${GROUPS.map((g) => ({ g, subs: g.subs.filter((x) => tabs.some(([id]) => id === x)) })).filter((x) => x.subs.length).map(({ g, subs }) => `<button class="tab ${groupOf(G.tab).id === g.id ? 'on' : ''}" data-act="tabGroup" data-v="${g.id}">${g.name}${subs.some((x) => alerts[x]) ? '<span class="dot"></span>' : ''}</button>`).join('')}</nav>
@@ -252,6 +265,25 @@
   }
 
   // ----- Inicio -----
+  // Cabecera de Inicio con la ilustración de tu campeón principal
+  function heroBanner(S) {
+    const pl = S.pl, team = P.team(S), rk = P.rankInfo(pl.lp);
+    const ch = RC.FX.mainChamp(S);
+    const tc = team ? RC.FX.teamColor(team) : 'var(--gold)';
+    return `<section class="hero-banner" style="--tc:${tc}">
+      ${ch ? `<img class="hb-art" src="${RC.FX.splash(ch)}" alt="" loading="lazy">` : ''}
+      <div class="hb-shade"></div>
+      <div class="hb-in">
+        <div class="hb-ovr"><b class="num">${P.ovr(S).toFixed(0)}</b><span>media</span></div>
+        <div style="min-width:0">
+          <div class="row small hb-meta">${RC.FX.roleIcon(pl.role, 18)} ${C.ROLE_ES[pl.role]} · ${flag(pl.nation)} ${pl.age} años${RC.EV && RC.EV.status(S) ? ' · ' + esc(RC.EV.status(S).name) : ''}</div>
+          <h1 class="hb-name">${esc(pl.name)}</h1>
+          <div class="row hb-meta">${team ? `${teamLogo(team, 28)} <b>${esc(team.name)}</b> <span class="muted">· ${esc(C.LEAGUES[team.league].name)} · #${Season.worldRank(S, team.id)} mundial</span>` : `<span class="muted">${S.amateur ? 'Etapa amateur' : 'Agente libre'}</span>`}</div>
+        </div>
+        <div class="hb-rank">${RC.FX.rankEmblem(rk.tier, 54)}<span class="small"><b>${esc(rk.name)}</b><br><span class="muted">${rk.lp} LP</span></span></div>
+      </div></section>`;
+  }
+
   function tabInicio() {
     const S = G.S, pl = S.pl;
     const left = P.actionsLeft(S);
@@ -269,13 +301,14 @@
     const offersAlert = S.offers.length ? `<div class="alert">Tienes ${S.offers.length} oferta${S.offers.length > 1 ? 's' : ''} de contrato. <button class="btn sm" data-act="tab" data-v="mercado">Ver ofertas</button></div>` : '';
     const sponsorAlert = S.sponsorOffers.length ? `<div class="alert blue">${S.sponsorOffers.length} marca${S.sponsorOffers.length > 1 ? 's quieren' : ' quiere'} patrocinarte. <button class="btn sm" data-act="tab" data-v="patrocinios">Ver</button></div>` : '';
     const promo = P.pendingPromos(S) ? `<div class="alert red">Te quedan ${P.pendingPromos(S)} acciones publicitarias este split. Si no las cumples, el patrocinador se irá.</div>` : '';
-    return `${seasonStrip(S, true)}<div class="main-grid" style="margin-top:16px">
+    return `${heroBanner(S)}${seasonStrip(S, true)}<div class="main-grid" style="margin-top:16px">
       <div class="stack">
         ${match}
         <div class="panel">
           <div class="panel-h"><h2>${S.amateur ? 'Acciones del mes' : 'Acciones de la semana'}</h2>
             <div class="row"><span class="small muted">Quedan</span><div class="pips">${Array.from({ length: P.actionsPerTurn(S) }, (_, i) => `<i class="${i < left ? 'on' : ''}"></i>`).join('')}</div></div></div>
           <div class="actions-grid">${acts.map((a) => actionCard(S, a, left)).join('')}</div>
+          <label class="mg-toggle small"><input type="checkbox" data-act="mgTrainToggle" ${S.pl.mgTrain ? 'checked' : ''}> <span>Minijuego al entrenar: tu nota multiplica lo que mejoras (de ×0,6 a ×1,6)</span></label>
           <div class="row" style="margin-top:16px;justify-content:space-between">
             <span class="small muted">${left > 0 ? `${left === 1 ? "Te queda 1 acción" : `Te quedan ${left} acciones`}. Puedes avanzar igualmente.` : 'Has usado todas tus acciones.'}</span>
             <button class="btn blue" data-act="ffOpen">Avance rápido</button>
@@ -289,7 +322,7 @@
         <div class="panel"><div class="panel-h"><h2>Estado</h2></div>
           <div class="attr"><span>Energía</span>${bar(pl.energy, 100, 'blue')}<span class="v">${Math.round(pl.energy)}</span></div>
           <div class="attr"><span>Moral</span>${bar(pl.morale, 100, 'red')}<span class="v">${Math.round(pl.morale)}</span></div>
-          <div class="attr"><span>Rango</span><span class="small">${esc(P.rankInfo(pl.lp).name)}</span><span class="v small">${P.rankInfo(pl.lp).lp} LP</span></div>
+          <div class="attr"><span>Rango</span><span class="small row" style="gap:6px">${RC.FX.rankEmblem(P.rankInfo(pl.lp).tier, 22)}${esc(P.rankInfo(pl.lp).name)}</span><span class="v small">${P.rankInfo(pl.lp).lp} LP</span></div>
           <div class="attr"><span>Fama</span><span class="small">${esc(P.fame(S).name)}</span><span class="v small">${U.num(pl.fans)}</span></div>
         </div>
         ${attrsPanel(S)}
@@ -358,7 +391,7 @@
     if (fx.bye) return '<p>Tu equipo está clasificado directamente para las semifinales. Esta semana descansáis.</p>';
     if (fx.pending) return `<p>${esc(fx.label)}: el rival se decide esta semana.</p>`;
     const A = S.world.teams[fx.a], B = S.world.teams[fx.b];
-    return `<div class="match">
+    return `<div class="match colored" style="--ca:${RC.FX.teamColor(A)};--cb:${RC.FX.teamColor(B)}">
       <div class="side">${teamLogo(A, 64)}<span class="nm">${esc(A.name)}</span>${teamForm(S, A)}</div>
       <div class="side"><span class="vs">VS</span><span class="badge">Bo${fx.bo}</span>${h2h(S, A, B)}</div>
       <div class="side">${teamLogo(B, 64)}<span class="nm">${esc(B.name)}</span>${teamForm(S, B)}</div>
@@ -395,15 +428,25 @@
     if (a.id === 'rest') tag = '<span class="badge win">+35 energía</span>';
     if (a.id === 'promo') tag = `<span class="badge blue">${P.pendingPromos(S)} pendiente(s)</span>`;
     return `<button class="card-btn" data-act="${a.id === 'champ' ? 'champPick' : 'do'}" data-v="${a.id}" ${dis ? 'disabled' : ''}>
-      <span class="t">${a.name}</span><span class="d">${a.desc}</span>
-      <span class="m">${tag}${cost > 0 ? `<span class="badge">${cost} energía</span>` : ''}</span></button>`;
+      <span class="t row" style="gap:8px">${RC.FX.actionIcon(a.id)}${a.name}</span><span class="d">${a.desc}</span>
+      <span class="m">${tag}${S.pl.mgTrain && RC.MG.FOR_ACTION[a.id] ? '<span class="badge blue">Minijuego</span>' : ''}${cost > 0 ? `<span class="badge">${cost} energía</span>` : ''}</span></button>`;
+  }
+
+  function mgRecordsPanel(S) {
+    const best = S.pl.mgBest || {}, plays = S.pl.mgPlays || {};
+    const types = Object.keys(RC.MG.TYPES);
+    const played = types.filter((t) => plays[t]);
+    return `<div class="panel"><div class="panel-h"><h2>Minijuegos</h2><span class="small muted">${played.length}/${types.length} probados</span></div>
+      <div class="mg-recs">${types.map((t) => `<div class="mg-rec ${plays[t] ? '' : 'off'}"><span>${esc(RC.MG.TYPES[t].name)}</span><b class="num">${plays[t] ? Math.round(best[t] * 100) + ' %' : '—'}</b><small class="muted">${plays[t] ? plays[t] + (plays[t] === 1 ? ' partida' : ' partidas') : 'Sin jugar'}</small></div>`).join('')}</div>
+      <p class="small muted" style="margin:10px 0 0">Tu mejor nota en cada minijuego jugado (los simulados no cuentan).</p></div>`;
   }
 
   // ----- Jugador -----
   function playerCard(S) {
     const pl = S.pl, team = P.team(S);
     const ab = { mecanicas: 'MEC', farmeo: 'FAR', macro: 'MAC', vision: 'VIS', mentalidad: 'MEN', comunicacion: 'COM' };
-    return `<div class="pcard"><div class="pc-top"><div class="pc-ovr"><b>${P.ovr(S).toFixed(0)}</b><span>${C.ROLE_ES[pl.role]}</span><span class="pc-flag">${flag(pl.nation)}</span>${team ? teamLogo(team, 34) : ''}</div>
+    const art = RC.FX.mainChamp(S);
+    return `<div class="pcard">${art ? `<img class="pc-art" src="${RC.FX.splash(art)}" alt="">` : ''}<div class="pc-top"><div class="pc-ovr"><b>${P.ovr(S).toFixed(0)}</b><span>${C.ROLE_ES[pl.role]}</span><span class="pc-flag">${flag(pl.nation)}</span>${team ? teamLogo(team, 34) : ''}</div>
       <div class="pc-champ">${pl.pool[0] ? champImg(pl.pool[0], 96) : ''}</div></div>
       <div class="pc-name">${esc(pl.name)}</div>
       <div class="pc-attrs">${C.ATTRS.map((a) => `<span><b>${Math.floor(pl.attrs[a.id])}</b>${ab[a.id]}</span>`).join('')}</div></div>`;
@@ -443,10 +486,11 @@
       <div class="panel"><div class="panel-h"><h2>Atributos</h2><span class="small muted">Edad: entrenas al ${Math.round(P.ageMult(pl.age) * 100)} %</span></div>
         ${C.ATTRS.map((a) => `<div class="attr" title="${esc(a.desc)}"><span>${a.name}</span>${bar(pl.attrs[a.id])}<span class="v">${pl.attrs[a.id].toFixed(1)}</span></div>`).join('')}
       </div>
-      <div class="panel"><div class="panel-h"><h2>SoloQ</h2><span class="badge blue">${esc(rk.name)}</span></div>
+      <div class="panel"><div class="panel-h"><h2>SoloQ</h2><span class="row" style="gap:6px">${RC.FX.rankEmblem(rk.tier, 30)}<span class="badge blue">${esc(rk.name)}</span></span></div>
         <div class="kv"><div><small>Rango</small><b>${esc(rk.name)}</b></div><div><small>LP</small><b>${rk.lp}</b></div><div><small>Nivel esperado</small><b>${rk.exp.toFixed(0)}</b></div></div>
         <p class="small muted" style="margin:12px 0 0">Si tu media supera el nivel esperado de tu rango, ganarás más de lo que pierdes.</p>
       </div>
+      ${mgRecordsPanel(S)}
       <div class="panel"><div class="panel-h"><h2>Equipamiento y staff</h2></div>
         ${C.GEAR.map((g) => `<div class="attr"><span>${g.name}</span><span class="small">${P.gearLevel(S, g.id) ? esc(g.levels[P.gearLevel(S, g.id) - 1]) : '<span class="muted">Sin mejorar</span>'}</span><span class="v small">${P.gearLevel(S, g.id)}/5</span></div>`).join('')}
         <p class="small" style="margin:10px 0 0">Staff: ${Object.keys(pl.staff).map((id) => C.STAFF.find((s) => s.id === id).name).join(', ') || '<span class="muted">ninguno</span>'}</p>
@@ -547,7 +591,7 @@
     const inter = (S.pl.interested || []).map((x) => S.world.players[x.pid]).filter(Boolean);
     const b = P.budget(S);
     return `<div class="grid g2">
-      <div class="panel"><div class="row" style="gap:16px">${teamLogo(team, 80)}<div><h1 style="font-size:24px">${esc(team.name)}</h1><div class="small muted">${esc(C.LEAGUES[team.league].full)} · media <span class="num">${W.teamAvgOvr(S, team).toFixed(1)}</span></div></div></div>
+      <div class="panel team-colored" style="--tc:${RC.FX.teamColor(team)}"><div class="row" style="gap:16px">${teamLogo(team, 80)}<div><h1 style="font-size:24px">${esc(team.name)}</h1><div class="small muted">${esc(C.LEAGUES[team.league].full)} · media <span class="num">${W.teamAvgOvr(S, team).toFixed(1)}</span></div></div></div>
         <div class="contract"><div class="ct-big"><b class="num">${left}</b><span>${left === 1 ? 'temporada<br>de contrato' : 'temporadas<br>de contrato'}</span></div>
           <div class="kv" style="flex:1"><div><small>Termina</small><b>Fin de ${c.endYear}</b></div><div><small>Sueldo / año</small><b>${U.money(c.salary)}</b></div><div><small>Cláusula</small><b>${U.money(c.buyout || c.salary * 2)}</b></div></div></div>
         <div class="kv" style="margin-top:10px"><div><small>Sueldo / semana</small><b>${U.money(c.salary / 52)}</b></div><div><small>Patrocinios / semana</small><b>${U.money(U.sum(S.pl.sponsors.map((x) => x.pay)))}</b></div><div><small>Ingresos totales</small><b class="good">${U.money(b.income)}</b></div></div>
@@ -966,7 +1010,7 @@
       const name = user ? S.pl.name : p ? p.name : '—';
       const o = user ? P.ovr(S) : p ? W.ovr(p) : 0;
       const pool = user ? S.pl.pool : p ? p.pool : [];
-      return `<tr class="${user ? 'me' : ''}"><td class="small muted">${C.ROLE_ES[r]}</td><td><b style="color:var(--bright)">${esc(name)}</b>${!compact && p ? ` <span class="small muted">${p.age} años</span>` : ''}</td>
+      return `<tr class="${user ? 'me' : ''}"><td class="small muted">${RC.FX.roleIcon(r, 16)} ${C.ROLE_ES[r]}</td><td><b style="color:var(--bright)">${esc(name)}</b>${!compact && p ? ` <span class="small muted">${p.age} años</span>` : ''}</td>
         ${compact ? '' : `<td class="hide-s"><span class="row" style="gap:3px">${pool.slice(0, 4).map((c) => champImg(c, 22)).join('')}</span></td><td class="r num small hide-s">${st ? `${st.k}/${st.d}/${st.a} · ${(st.r / st.g).toFixed(1)}` : ''}</td>`}
         <td class="r"><span class="ovr sm">${o ? o.toFixed(0) : ''}</span></td>
         <td class="r">${user || !p || t.id === S.pl.teamId ? '' : `<button class="btn sm" data-act="talk" data-v="${p.id}" data-back="${t.id}">Hablar</button>`}</td></tr>`;
@@ -1070,7 +1114,7 @@
       <div class="panel"><div class="panel-h"><h2>Ofertas de marcas</h2></div>
         ${S.sponsorOffers.map((o) => `<div class="panel" style="background:var(--panel2);margin-bottom:10px"><div class="row between"><div><b style="color:var(--bright)">${esc(o.name)}</b><div class="small muted">${esc(o.kind)} · <span class="gold">${C.SPONSOR_LEVELS[o.level || 2]}</span></div></div><span class="num gold">${U.money(o.pay)} / semana</span></div>
           <p class="small" style="margin:8px 0">Duración: ${o.splits} splits. Exige ${o.promos} acción(es) publicitaria(s) por split.</p>
-          <div class="row"><button class="btn sm primary" data-act="spAccept" data-v="${o.id}">Aceptar</button><button class="btn sm danger" data-act="spDecline" data-v="${o.id}">Rechazar</button></div></div>`).join('') || '<p class="muted">Ninguna ahora mismo.</p>'}
+          <div class="row"><button class="btn sm primary" data-act="spAccept" data-v="${o.id}">Aceptar</button>${o.countered ? '' : `<button class="btn sm blue" data-act="spCounter" data-v="${o.id}">Pedir que mejoren${S.sponsorOffers.length > 1 ? ' (hay competencia)' : ''}</button>`}<button class="btn sm danger" data-act="spDecline" data-v="${o.id}">Rechazar</button></div></div>`).join('') || '<p class="muted">Ninguna ahora mismo.</p>'}
       </div>
     </div>`;
   }
@@ -1137,7 +1181,8 @@
     const S = G.S, pl = S.pl, c = pl.stats.career;
     let hof = [];
     try { hof = JSON.parse(localStorage.getItem('rc_hof') || '[]'); } catch (e) { /* nada */ }
-    return `<div class="wrap content"><section class="hero" style="padding-top:24px"><div class="badge gold">Fin de la carrera</div><h1 style="font-size:clamp(28px,6vw,48px)">${esc(pl.name)}</h1><p>${esc(S.overReason || '')}</p></section>
+    const art = RC.FX.mainChamp(S);
+    return `<div class="wrap content"><section class="end-hero">${art ? `<img class="hb-art" src="${RC.FX.splash(art)}" alt="">` : ''}<div class="hb-shade"></div><div class="end-in">${RC.FX.trophy(64)}<div class="badge gold">Fin de la carrera</div><h1 style="font-size:clamp(28px,6vw,48px)">${esc(pl.name)}</h1><p>${esc(S.overReason || '')}</p></div></section>
       <div class="panel" style="max-width:900px;margin:0 auto"><div class="kv">
         <div><small>Años</small><b>${S.startYear}–${S.year}</b></div><div><small>Títulos</small><b>${pl.titles.length}</b></div><div><small>Worlds</small><b>${pl.titles.filter((t) => t.name.startsWith('Worlds')).length}</b></div>
         <div><small>Media máxima</small><b>${pl.peakOvr.toFixed(1)}</b></div><div><small>Partidas</small><b>${c.g}</b></div><div><small>% victorias</small><b>${c.g ? Math.round((c.w / c.g) * 100) : 0}%</b></div>
@@ -1168,7 +1213,8 @@
         const won = u.winner === S.pl.teamId;
         const gi = Math.min(G.repGame || 0, u.games.length - 1);
         const g = u.games[gi];
-        h += `<div class="match ${won ? 'won' : 'lost'}"><div class="side">${teamLogo(A, 60)}<span class="nm">${esc(A.name)}</span></div><div class="side"><span class="score">${u.sa} - ${u.sb}</span><span class="badge ${won ? 'win' : 'loss'}">${won ? 'Victoria' : 'Derrota'}</span></div><div class="side">${teamLogo(B, 60)}<span class="nm">${esc(B.name)}</span></div></div>
+        h = `<div class="rep-head" style="--ca:${RC.FX.teamColor(A)};--cb:${RC.FX.teamColor(B)}">${g ? `<img class="rep-art" src="${RC.FX.splash(g.champ)}" alt="">` : ''}<div class="rep-shade"></div><div class="rep-t"><h2>${esc(rep.label)}</h2><p class="small muted" style="margin:0">${esc(rep.date)}</p></div></div>`;
+        h += `<div class="match reveal ${won ? 'won' : 'lost'}"><div class="side">${teamLogo(A, 60)}<span class="nm">${esc(A.name)}</span></div><div class="side"><span class="score">${u.sa} - ${u.sb}</span><span class="badge ${won ? 'win' : 'loss'}">${won ? 'Victoria' : 'Derrota'}</span></div><div class="side">${teamLogo(B, 60)}<span class="nm">${esc(B.name)}</span></div></div>
           <div class="row" style="margin:12px 0 6px">${u.mvp ? '<span class="badge gold">MVP de la serie</span>' : ''}${u.games.some((x) => x.penta) ? '<span class="badge gold">¡Pentakill!</span>' : ''}<span class="small">+${U.num(u.fans || 0)} seguidores</span></div>
           ${u.clutch ? `<div class="alert ${u.clutch.won ? '' : 'red'}" style="margin-bottom:8px"><b>Jugada clave (${esc(u.clutch.reason)}):</b> ${Math.round(u.clutch.score * 100)} % en el minijuego. ${u.clutch.won ? 'Ganáis ese mapa.' : 'No basta para ganar ese mapa.'}</div>` : ''}
           ${u.games.length > 1 ? `<div class="seg sm">${u.games.map((x, i) => `<button class="seg-b ${i === gi ? 'on' : ''}" data-act="repGame" data-v="${i}">Partida ${i + 1} <span class="${x.win ? 'good' : 'bad'}">${x.win ? 'V' : 'D'}</span></button>`).join('')}</div>` : ''}
@@ -1246,7 +1292,27 @@
       window.scrollTo(0, 0);
     },
     startPick: (d) => { P.startPro(G.S, G.S.startOffers[+d.i]); RC.save(); RC.cloudPush(); RC.render(); },
-    do: (d) => after(P.doAction(G.S, d.v)),
+    do: (d) => {
+      const S = G.S;
+      const a = C.ACTIONS.find((x) => x.id === d.v);
+      if (S.pl.mgTrain && a && a.stat && RC.MG.FOR_ACTION[a.id] && P.actionsLeft(S) > 0 && S.pl.energy >= P.energyCost(S, a)) {
+        const type = RC.MG.pickFor(S, a.id);
+        RC.playMinigame({ type, train: a.id, title: 'Entrenamiento', reason: a.name, sub: 'Tu nota multiplica lo que mejoras: del ×0,6 (0 %) al ×1,6 (100 %).',
+          onDone: (score) => { const r = P.doAction(S, a.id, null, 0.6 + score); if (r && r.ok) { RC.FX.sfx('train'); r.msg += ` · Minijuego ${Math.round(score * 100)} % (×${(0.6 + score).toFixed(2)})`; } after(r); } });
+        return;
+      }
+      const r = P.doAction(S, d.v); if (r && r.ok) RC.FX.sfx(d.v === 'stream' || d.v === 'promo' ? 'coin' : 'train'); after(r);
+    },
+    mgTrainToggle: () => { G.S.pl.mgTrain = !G.S.pl.mgTrain; RC.save && RC.save(); RC.render(); },
+    mgSkip: () => { const m = G.mg; G.mg = null; G.modal = null; const r = P.doAction(G.S, m.train); if (r && r.ok) RC.FX.sfx('train'); after(r); },
+    sound: () => { const on = RC.FX.toggleSound(); if (on) RC.FX.sfx('beep'); RC.render(); },
+    celebNext: () => {
+      const c = G.celeb;
+      c.list.shift();
+      if (c.list.length) { showCelebrations(c.list, c.then); return; }
+      G.celeb = null; G.modalCls = ''; G.modal = null;
+      c.then();
+    },
     champPick: () => { G.modal = champPickModal; RC.render(); },
     champTrain: (d) => { G.modal = null; after(P.doAction(G.S, 'champ', d.v)); },
     champAdd: (d) => { const r = P.addChamp(G.S, d.v); if (G.S.pl.pool.includes(d.v) && !r) { after({ ok: true, msg: 'Ya está en tu pool.' }); return; } after(r || { ok: true, msg: `${D.champName(d.v)} añadido a tu pool.` }); },
@@ -1316,23 +1382,33 @@
     mgStart: () => startMinigame(),
     mgSim: () => { const sc = RC.MG.simScore(G.S); finishMinigame(sc, true); },
     mgDone: () => { const cb = G.mg && G.mg.onDone; const sc = G.mg ? G.mg.score : 0.5; G.mg = null; G.modal = null; if (cb) cb(sc); },
-    closeModal: () => { G.modal = null; RC.render(); },
+    closeModal: () => { G.modal = null; G.modalCls = ''; RC.render(); },
     compView: (d) => { G.compView = d.v; RC.render(); },
     ligaRound: (d) => { G.ligaRound = +d.v; RC.render(); },
     repGame: (d) => { G.repGame = +d.v; RC.render(); },
     mundoRole: (d) => { G.mundoRole = d.v; RC.render(); },
-    closeModalBg: (d, el, ev) => { if (ev.target === el && !G.mg) { G.modal = null; RC.render(); } },
-    accept: (d) => { const wasAm = G.S.amateur; const r = P.acceptOffer(G.S, d.v); if (wasAm && !G.S.amateur) G.tab = 'equipo'; after(r); },
+    closeModalBg: (d, el, ev) => { if (ev.target === el && !G.mg && !G.celeb) { G.modal = null; G.modalCls = ''; RC.render(); } },
+    accept: (d) => {
+      const wasAm = G.S.amateur; const b = snap(G.S);
+      const r = P.acceptOffer(G.S, d.v);
+      if (wasAm && !G.S.amateur) G.tab = 'equipo';
+      if (r && r.msg) toast(r.msg, !r.ok);
+      RC.save();
+      showCelebrations(celebrationsFrom(G.S, b), () => { G.modal = null; RC.render(); });
+    },
     reject: (d) => { P.rejectOffer(G.S, d.v); after({ ok: true, msg: 'Oferta rechazada.' }); },
     negotiate: (d) => {
       const amount = G.negAmount[d.v] || Math.round((G.S.offers.find((o) => o.id === d.v).salary * 1.15) / 500) * 500;
-      const wasAm = G.S.amateur;
+      const wasAm = G.S.amateur; const b = snap(G.S);
       const r = P.negotiate(G.S, d.v, amount);
       if (wasAm && !G.S.amateur) G.tab = 'equipo';
-      after(r);
+      if (r && r.msg) toast(r.msg, !r.ok);
+      RC.save();
+      showCelebrations(r.ok ? celebrationsFrom(G.S, b) : [], () => { G.modal = null; RC.render(); });
     },
     offerSelf: (d) => after(P.offerSelf(G.S, d.v)),
     spAccept: (d) => after(P.acceptSponsor(G.S, d.v)),
+    spCounter: (d) => after(P.counterSponsor(G.S, d.v)),
     spDecline: (d) => { P.declineSponsor(G.S, d.v); after(); },
     retireAsk: () => {
       G.modal = () => `<h2>¿Retirarte?</h2><p>Tu carrera terminará ahora y pasarás al Salón de la fama.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-act="closeModal">Seguir jugando</button><button class="btn danger" data-act="retireGo">Retirarme</button></div>`;
@@ -1362,20 +1438,73 @@
 
   };
 
+  // Foto del momento para detectar celebraciones (títulos, fichajes, rangos, debut)
+  const snap = (S) => ({ titles: S.pl.titles.length, team: S.pl.teamId, tier: tierIdx(P.rankInfo(S.pl.lp).tier), games: S.pl.stats.career.g });
+  const TIER_ORDER = ['iron', 'bronze', 'silver', 'gold', 'plat', 'emerald', 'diamond', 'master', 'gm', 'chall'];
+  const tierIdx = (t) => TIER_ORDER.indexOf(t);
+  function celebrationsFrom(S, b) {
+    const list = [];
+    S.pl.titles.slice(b.titles).forEach((t) => list.push({ kind: 'title', name: t.name }));
+    if (S.pl.teamId && S.pl.teamId !== b.team) list.push({ kind: 'team', tid: S.pl.teamId });
+    const ti = tierIdx(P.rankInfo(S.pl.lp).tier);
+    if (ti > b.tier && ti >= 3) list.push({ kind: 'rank', tier: P.rankInfo(S.pl.lp).tier, name: P.rankInfo(S.pl.lp).name });
+    if (!b.games && S.pl.stats.career.g > 0) list.push({ kind: 'debut' });
+    return list;
+  }
+  function showCelebrations(list, then) {
+    if (!list.length) { then(); return; }
+    G.celeb = { list, then };
+    G.modal = celebModal;
+    G.modalCls = 'celeb';
+    const c = list[0];
+    RC.FX.sfx(c.kind === 'title' ? 'title' : 'level');
+    if (c.kind === 'title' || c.kind === 'team') G.afterRender = () => RC.FX.confetti(document.querySelector('.modal.celeb'));
+    RC.render();
+  }
+  function celebModal() {
+    const S = G.S, c = G.celeb.list[0];
+    const ch = RC.FX.mainChamp(S);
+    const art = ch ? `<img class="cel-art" src="${RC.FX.splash(ch)}" alt="">` : '';
+    let inner = '';
+    if (c.kind === 'title') {
+      const big = /^(Worlds|MSI|Esports World Cup|First Stand)/.test(c.name);
+      inner = `${RC.FX.trophy(big ? 140 : 110)}<span class="cel-k">${big ? '¡Campeones internacionales!' : '¡Campeones!'}</span><h1>${esc(c.name)}</h1><p>${esc(S.pl.name)} levanta el trofeo.</p>`;
+    } else if (c.kind === 'team') {
+      const t = S.world.teams[c.tid];
+      inner = `${teamLogo(t, 150)}<span class="cel-k">Nuevo equipo</span><h1>${esc(t.name)}</h1><p>${esc(C.LEAGUES[t.league].full)}</p>`;
+    } else if (c.kind === 'rank') {
+      inner = `${RC.FX.rankEmblem(c.tier, 150)}<span class="cel-k">Nuevo rango en SoloQ</span><h1>${esc(c.name)}</h1><p>Sigue subiendo.</p>`;
+    } else {
+      const t = P.team(S);
+      inner = `${t ? teamLogo(t, 120) : ''}<span class="cel-k">Debut profesional</span><h1>${esc(S.pl.name)}</h1><p>Tu primera partida oficial${t ? ' con ' + esc(t.name) : ''}.</p>`;
+    }
+    return `<div class="cel">${art}<div class="cel-shade"></div><div class="cel-in">${inner}<button class="btn primary lg" data-act="celebNext">Continuar</button></div></div>`;
+  }
+
   function doAdvance() {
     const wasAmateur = G.S.amateur;
+    const before = snap(G.S);
+    RC.FX.sfx('advance');
     const rep = P.advance(G.S);
     RC.save();
     RC.cloudPush();
-    if (!G.S.over) G.modal = reportModal(rep);
     if (wasAmateur && !G.S.amateur) G.tab = 'equipo';
-    RC.render();
+    const showReport = () => {
+      G.modalCls = '';
+      if (!G.S.over) {
+        G.modal = reportModal(rep);
+        if (rep.user) RC.FX.sfx(rep.user.winner === G.S.pl.teamId ? 'win' : 'loss');
+      } else G.modal = null;
+      RC.render();
+    };
+    showCelebrations(G.S.over ? [] : celebrationsFrom(G.S, before), showReport);
   }
 
   // ---------- Minijuegos ----------
   RC.playMinigame = function (opts) {
     const S = G.S;
-    const type = RC.MG.pick(S);
+    const type = (opts && opts.type) || RC.MG.pick(S);
+    RC.MG.me = S.pl.pool[0] || RC.FX.mainChamp(S) || null;
     G.mg = Object.assign({ type, ease: RC.MG.ease(S, type), score: null }, opts);
     G.modal = mgModal;
     RC.render();
@@ -1386,7 +1515,8 @@
     return `<div class="mg-head"><span class="badge gold">${esc(m.title || 'Minijuego')}</span><h2>${esc(T.name)}</h2>${m.reason ? `<p class="small" style="margin:4px 0 0">${esc(m.reason)}</p>` : ''}</div>
       <div id="mg-box"><p>${esc(T.help)}</p>${m.sub ? `<p class="small muted">${esc(m.sub)}</p>` : ''}
         <p class="small muted">Dificultad según tu ${esc(C.ATTR_NAME[T.attr])}: ${m.ease >= 1.05 ? 'algo más fácil' : m.ease <= 0.95 ? 'algo más difícil' : 'normal'}.</p>
-        <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="mgSim">Simular sin jugar</button><button class="btn primary" data-act="mgStart">Empezar</button></div></div>`;
+        ${(G.S.pl.mgPlays || {})[m.type] ? `<p class="small">Tu récord: <b class="num" style="color:var(--gold-l)">${Math.round(G.S.pl.mgBest[m.type] * 100)} %</b></p>` : '<p class="small muted">Primera vez que lo juegas.</p>'}
+        <div class="row" style="justify-content:flex-end;margin-top:12px">${m.train ? '<button class="btn" data-act="mgSkip">Entrenar sin minijuego</button>' : '<button class="btn" data-act="mgSim">Simular sin jugar</button>'}<button class="btn primary" data-act="mgStart">Empezar</button></div></div>`;
   }
   function startMinigame() {
     const box = document.getElementById('mg-box');
@@ -1399,7 +1529,8 @@
       cv.width = 640; cv.height = 360;
       ctx.fillStyle = '#0B1526'; ctx.fillRect(0, 0, 640, 360);
       ctx.fillStyle = '#F5D08A'; ctx.font = '800 72px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(n), 320, 205);
-      if (n-- > 0) setTimeout(count, 550); else RC.MG.start(cv, G.mg.type, G.mg.ease, (sc) => finishMinigame(sc, false));
+      if (n > 0) RC.FX.sfx('beep');
+      if (n-- > 0) setTimeout(count, 550); else { RC.FX.sfx('go'); RC.MG.start(cv, G.mg.type, G.mg.ease, (sc) => finishMinigame(sc, false)); }
     };
     count();
   }
@@ -1409,7 +1540,17 @@
     if (!box) return;
     const pct = Math.round(score * 100);
     const verdict = pct >= 85 ? '¡Jugada perfecta!' : pct >= 60 ? 'Buena jugada' : pct >= 35 ? 'Regular' : 'Mala jugada';
-    box.innerHTML = `<div class="mg-res"><span class="num">${pct} %</span><b>${verdict}</b>${simulated ? '<small class="muted">Resultado simulado según tu nivel.</small>' : ''}</div>
+    let rec = '';
+    if (!simulated) {
+      const pl = G.S.pl, t = G.mg.type;
+      pl.mgBest = pl.mgBest || {}; pl.mgPlays = pl.mgPlays || {};
+      const prev = pl.mgPlays[t] ? pl.mgBest[t] : null;
+      pl.mgPlays[t] = (pl.mgPlays[t] || 0) + 1;
+      if (prev == null || score > prev) { pl.mgBest[t] = score; if (prev != null) { rec = `<span class="badge gold">¡Nuevo récord! Antes ${Math.round(prev * 100)} %</span>`; RC.FX.sfx('level'); } }
+      else rec = `<small class="muted">Tu récord: ${Math.round(prev * 100)} %</small>`;
+    }
+    RC.FX.sfx(pct >= 60 ? 'win' : 'loss');
+    box.innerHTML = `<div class="mg-res"><span class="num">${pct} %</span><b>${verdict}</b>${rec}${G.mg.train ? `<small>Multiplicador de entrenamiento: ×${(0.6 + score).toFixed(2)}</small>` : ''}${simulated ? '<small class="muted">Resultado simulado según tu nivel.</small>' : ''}</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn primary" data-act="mgDone">Continuar</button></div>`;
   }
 
@@ -1691,7 +1832,7 @@
       }
     });
     document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && G.modal && !G.mg) { G.modal = null; RC.render(); }
+      if (ev.key === 'Escape' && G.modal && !G.mg && !G.celeb) { G.modal = null; G.modalCls = ''; RC.render(); }
     });
   };
 })(window.RC);

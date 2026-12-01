@@ -30,7 +30,19 @@ Química con tus compañeros (sube con scrims y victorias, baja con peleas), Fir
 
 ### Decisiones y minijuegos
 - De vez en cuando llegan decisiones a **Mensajes** (exámenes, fiestas, entrevistas, peleas en el vestuario, propuestas turbias…). Siempre eliges entre 3 opciones y cada una tiene consecuencias reales.
-- En los **momentos clave** (tu debut con un equipo, finales, partidos a vida o muerte) juegas un minijuego de habilidad: último golpe, puntería, esquivar skillshots, reflejos de Flash, proteger al aliado u ojo al minimapa. Tu puntuación decide el mapa decisivo de la serie (del 25 % al 85 % de opciones de ganarlo).
+- En los **momentos clave** (tu debut con un equipo, finales, partidos a vida o muerte) juegas un minijuego de habilidad. Tu puntuación decide el mapa decisivo de la serie (del 25 % al 85 % de opciones de ganarlo).
+- Hay 12 minijuegos: último golpe, puntería, esquivar skillshots, reflejos de Flash, proteger al aliado, ojo al minimapa, robo con Smite, combo de habilidades (Q W E R), kiteo, ruta de jungla, congelar la oleada y elegir objetivo en una pelea. Salen más los de tu rol.
+- **Minijuego al entrenar** (opcional, en Inicio): cada entrenamiento lanza un minijuego relacionado y tu nota multiplica lo que mejoras (de ×0,6 a ×1,6). Siempre puedes entrenar sin jugarlo.
+- En Jugador ves tu **récord personal** de cada minijuego.
+
+### Seguidores, streams y patrocinadores
+- Cada stream te da seguidores en proporción a tu audiencia y dinero según tus seguidores: con 10 M de seguidores un stream ronda los 20.000 €.
+- Con muchos seguidores las marcas compiten por ti: llegan varias ofertas a la vez y puedes **pedir más** (si hay otras marcas interesadas es más fácil que suban; si no, pueden retirarse). Tienes más huecos de patrocinio al pasar de 1 M y 5 M de seguidores.
+
+### Apartado visual y sonido
+- Ilustraciones de campeones (splash art de Riot) en la cabecera de Inicio, la carta de jugador, el informe de partido, las celebraciones y el final de carrera.
+- Pantallas especiales al ganar un título, fichar por un equipo, subir de rango o debutar. Iconos de rol, de rango y de acciones; los paneles y partidos usan el color de cada equipo.
+- Efectos de sonido (botón del altavoz arriba a la derecha para silenciarlos).
 
 ### Tu papel en el equipo
 Según tu media frente a la de tus compañeros y el tiempo en el club eres promesa, titular, estrella, capitán o jugador franquicia. Cuanto más importante, más caso te hace el club: una petición de fichaje por temporada y, si eres franquicia y el equipo va mal, te consultan a quién fichar. Desde la pestaña Mundo puedes hablar con cualquier jugador para proponerle venir, preguntar si su club te quiere o hacer amistad.

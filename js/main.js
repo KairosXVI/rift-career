@@ -9,6 +9,8 @@
       return;
     }
     RC.render();
+    // Colores de los equipos (a partir de su logo) para pintar paneles y partidos
+    RC.FX.computeTeamColors().then(() => RC.render());
     // Nube: solo responde dentro de claude.ai con la sesión iniciada
     RC.Cloud.init();
   }
