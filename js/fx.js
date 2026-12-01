@@ -155,7 +155,14 @@
   FX.trophy = (size = 120) => `<span class="trophy" style="--s:${size}px">${svg('<defs><linearGradient id="trg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3C9"/><stop offset=".4" stop-color="#F5D08A"/><stop offset="1" stop-color="#8A6424"/></linearGradient></defs><path d="M14 6h36v8c0 12-7 20-18 22-11-2-18-10-18-22z" fill="url(#trg)"/><path d="M14 10H6c0 9 5 14 12 15M50 10h8c0 9-5 14-12 15" stroke="#C89B3C" stroke-width="3" fill="none"/><path d="M28 36h8v8h-8z" fill="#C89B3C"/><path d="M20 44h24l3 10H17z" fill="url(#trg)"/><path d="M27 16l5-4 5 4-5 10z" fill="#19D3F3" opacity=".8"/>', '0 0 64 64')}</span>`;
 
   // Ilustración (splash) de un campeón: archivo local reducido
-  FX.splash = (id) => (id ? `assets/splash/${id}.webp` : '');
+  // Las ilustraciones se guardan ya decodificadas para que no parpadeen al redibujar
+  const SPL = {};
+  FX.splash = (id) => {
+    if (!id) return '';
+    const src = `assets/splash/${id}.webp`;
+    if (!SPL[id] && typeof Image !== 'undefined') { SPL[id] = new Image(); SPL[id].src = src; if (SPL[id].decode) SPL[id].decode().catch(() => {}); }
+    return src;
+  };
   FX.mainChamp = (S) => { const top = Object.entries(S.pl.stats.champs).sort((a, b) => b[1] - a[1])[0]; return top ? top[0] : S.pl.pool[0]; };
 
   RC.FX = FX;

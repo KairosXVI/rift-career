@@ -85,7 +85,13 @@
     else if (S.over) html = viewEnd();
     else html = viewGame();
     const y = window.scrollY;
-    $app().innerHTML = html + (G.modal ? `<div class="modal-bg" data-act="closeModalBg"><div class="modal ${G.modalCls || ''}" role="dialog" aria-modal="true">${G.modal()}</div></div>` : '');
+    // Animación de entrada solo si cambia la pantalla o la ventana (no al redibujar tras una acción)
+    const viewKey = !S ? (G.create ? 'create' : 'menu') : S.startOffers ? 'start' : S.over ? 'end' : 'game:' + G.tab;
+    const modalKey = G.modal ? (G.celeb ? 'celeb:' + G.celeb.list.length + ':' + (G.celeb.list[0] && G.celeb.list[0].kind) : G.modal) : null;
+    const animView = viewKey !== G.lastViewKey, animModal = !!G.modal && modalKey !== G.lastModalKey;
+    G.lastViewKey = viewKey; G.lastModalKey = modalKey;
+    $app().innerHTML = html + (G.modal ? `<div class="modal-bg" data-act="closeModalBg"><div class="modal ${G.modalCls || ''}${animModal ? ' anim' : ''}" role="dialog" aria-modal="true">${G.modal()}</div></div>` : '');
+    if (animView) { const c = document.querySelector('#app .content'); if (c) c.classList.add('anim'); }
     window.scrollTo(0, y);
     // Los números de la barra superior suben o bajan con animación
     if (S && S.pl) {

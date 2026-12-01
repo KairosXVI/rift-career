@@ -487,9 +487,10 @@ h2.sec { margin: 22px 0 10px; }
 /* ---------- v6: apartado visual ---------- */
 /* Entrada suave del contenido */
 @keyframes rcFadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.content > * { animation: rcFadeUp .28s ease-out both; }
-.content > *:nth-child(2) { animation-delay: .04s; } .content > *:nth-child(3) { animation-delay: .08s; }
-.modal { animation: rcFadeUp .22s ease-out both; }
+/* Solo se anima al cambiar de pestaña o abrir una ventana nueva (no en cada acción) */
+.content.anim > * { animation: rcFadeUp .28s ease-out both; }
+.content.anim > *:nth-child(2) { animation-delay: .04s; } .content.anim > *:nth-child(3) { animation-delay: .08s; }
+.modal.anim { animation: rcFadeUp .22s ease-out both; }
 
 /* Iconos */
 .ic { width: 100%; height: 100%; display: block; }
@@ -528,9 +529,9 @@ h2.sec { margin: 22px 0 10px; }
 .rep-t { position: absolute; left: 20px; bottom: 14px; right: 20px; }
 .rep-t h2 { text-shadow: 0 2px 10px #000; }
 @keyframes rcPop { 0% { opacity: 0; transform: scale(.92); } 60% { opacity: 1; transform: scale(1.03); } 100% { transform: none; } }
-.reveal { animation: rcPop .5s ease-out both .1s; }
-.modal .game-line, .modal .sb { animation: rcFadeUp .4s ease-out both; animation-delay: .35s; }
-.modal .sb { animation-delay: .5s; }
+.modal.anim .reveal { animation: rcPop .5s ease-out both .1s; }
+.modal.anim .game-line, .modal.anim .sb { animation: rcFadeUp .4s ease-out both; animation-delay: .35s; }
+.modal.anim .sb { animation-delay: .5s; }
 
 /* Celebraciones */
 .modal.celeb { width: min(560px, 100%); padding: 0; overflow: hidden; position: relative; border-color: var(--gold); box-shadow: 0 0 80px rgba(200,155,60,.35); }
@@ -538,7 +539,8 @@ h2.sec { margin: 22px 0 10px; }
 .cel-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
 .cel-shade { position: absolute; inset: 0; background: radial-gradient(circle at 50% 38%, rgba(11,19,32,.35), rgba(11,19,32,.92) 70%); }
 .cel-in { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 34px 24px; text-align: center; }
-.cel-in .logo, .cel-in .logo-txt, .cel-in .trophy, .cel-in .rank-em { animation: rcPop .7s ease-out both; filter: drop-shadow(0 8px 24px rgba(0,0,0,.7)); }
+.cel-in .logo, .cel-in .logo-txt, .cel-in .trophy, .cel-in .rank-em, .cel-in .emb { filter: drop-shadow(0 8px 24px rgba(0,0,0,.7)); }
+.modal.anim .cel-in .logo, .modal.anim .cel-in .logo-txt, .modal.anim .cel-in .trophy, .modal.anim .cel-in .rank-em, .modal.anim .cel-in .emb { animation: rcPop .7s ease-out both; }
 .cel-k { font-size: 12px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--blue); }
 .cel-in h1 { font-size: clamp(26px, 6vw, 40px); color: var(--gold-l); text-shadow: 0 2px 16px rgba(0,0,0,.8); }
 .cel-in p { margin: 0 0 8px; color: var(--bright); }
@@ -558,7 +560,7 @@ h2.sec { margin: 22px 0 10px; }
 .mg-rec b { font-size: 20px; color: var(--gold-l); font-weight: 400; }
 .mg-rec.off { opacity: .5; }
 .mg-res .badge { margin-top: 4px; }
-@media (prefers-reduced-motion: reduce) { .content > *, .modal, .reveal, .modal .game-line, .modal .sb, .cel-in * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .content.anim > *, .modal.anim, .modal.anim *, .rcp-c, .rcp-grade b { animation: none !important; } }
 .end-hero { position: relative; overflow: hidden; border-radius: 6px; border: 1px solid var(--gold-d); max-width: 900px; margin: 0 auto 20px; min-height: 260px; display: grid; }
 .end-hero .hb-shade { background: radial-gradient(circle at 50% 45%, rgba(5,8,15,.35), rgba(5,8,15,.92) 75%); }
 .end-hero .hb-shade::after { display: none; }
@@ -611,15 +613,17 @@ tr.me td { background: rgba(200,155,60,.1); }
 .rcp-place.won { border-color: var(--gold); background: rgba(200,155,60,.1); }
 .rcp-place b { display: block; font-family: 'Russo One', sans-serif; font-size: 28px; color: var(--gold-l); font-weight: 400; }
 .rcp-comps { display: grid; gap: 6px; }
-.rcp-c { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; animation: rcFadeUp .35s ease-out both; }
-.rcp-c:nth-child(2) { animation-delay: .06s; } .rcp-c:nth-child(3) { animation-delay: .12s; } .rcp-c:nth-child(4) { animation-delay: .18s; } .rcp-c:nth-child(5) { animation-delay: .24s; } .rcp-c:nth-child(6) { animation-delay: .3s; } .rcp-c:nth-child(7) { animation-delay: .36s; }
+.rcp-c { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; }
+.modal.anim .rcp-c { animation: rcFadeUp .35s ease-out both; }
+.modal.anim .rcp-c:nth-child(2) { animation-delay: .06s; } .modal.anim .rcp-c:nth-child(3) { animation-delay: .12s; } .modal.anim .rcp-c:nth-child(4) { animation-delay: .18s; } .modal.anim .rcp-c:nth-child(5) { animation-delay: .24s; } .modal.anim .rcp-c:nth-child(6) { animation-delay: .3s; } .modal.anim .rcp-c:nth-child(7) { animation-delay: .36s; }
 .rcp-c div { display: flex; flex-direction: column; min-width: 0; }
 .rcp-c b { color: var(--bright); }
 .rcp-c.won { border-color: var(--gold-d); background: rgba(200,155,60,.1); }
 .rcp-res { font-weight: 700; color: var(--text); }
 .rcp-c.won .rcp-res { color: var(--gold-l); }
 .rcp-grade { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-.rcp-grade b { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; border: 3px solid var(--gold); font-family: 'Cinzel', serif; font-size: 40px; color: var(--gold-l); animation: rcPop .6s ease-out both; }
+.rcp-grade b { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; border: 3px solid var(--gold); font-family: 'Cinzel', serif; font-size: 40px; color: var(--gold-l); }
+.modal.anim .rcp-grade b { animation: rcPop .6s ease-out both; }
 .rcp-grade.g-S b { box-shadow: 0 0 30px rgba(245,208,138,.5); }
 .rcp-grade.g-C b, .rcp-grade.g-D b { border-color: var(--line2); color: var(--text); }
 .rcp-evo { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
