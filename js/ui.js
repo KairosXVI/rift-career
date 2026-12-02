@@ -673,7 +673,7 @@
     const row = (r, i) => { const t = S.world.teams[r.team]; return `<tr class="${r.user ? 'me' : ''}"><td class="num">${i + 1}</td><td><b style="color:var(--bright)">${esc(r.name)}</b> <span class="small muted">${C.ROLE_ES[r.role]}</span></td><td>${t ? `<button class="team-cell tlink" data-act="team" data-v="${t.id}">${teamLogo(t, 20)}<span class="small">${esc(t.short)}</span></button>` : ''}</td><td class="r num">${r.g}</td><td class="r num">${r.k}/${r.d}/${r.a}</td><td class="r num hide-s">${r.kda.toFixed(2)}</td><td class="r num hide-s">${r.cs.toFixed(1)}</td><td class="r"><span class="rt num ${r.r >= 7.5 ? 'hi' : r.r < 5.8 ? 'lo' : ''}">${r.r.toFixed(2)}</span></td>${r.user || !r.pid || r.team === S.pl.teamId ? '<td></td>' : `<td class="r"><button class="btn sm" data-act="talk" data-v="${r.pid}">Hablar</button></td>`}</tr>`; };
     const mvp = L.mvp ? rows.find((r) => r.pid === L.mvp) : null;
     return `<div class="panel" style="margin-top:16px"><div class="panel-h"><h2>Estadísticas · ${esc(title)}</h2><div class="seg sm">${sorts.map(([id, n]) => `<button class="seg-b ${key === id ? 'on' : ''}" data-act="statSort" data-v="${id}">${n}</button>`).join('')}</div></div>
-      ${mvp ? `<div class="alert" style="margin-bottom:10px"><b class="gold">MVP:</b> ${esc(mvp.name)} (${mvp.r.toFixed(2)} de nota) · <b class="gold">Equipo ideal:</b> ${C.ROLES.map((ro) => { const r = rows.find((x) => x.pid === (L.allPro || {})[ro]); return r ? esc(r.name) : '—'; }).join(', ')}</div>` : ''}
+      ${mvp ? `<div class="alert" style="margin-bottom:10px"><b class="gold">MVP:</b> ${esc(mvp.name)} (${mvp.r.toFixed(2)} de nota)${L.allPro ? ` · <b class="gold">Equipo ideal:</b> ${C.ROLES.map((ro) => { const r = rows.find((x) => x.pid === L.allPro[ro]); return r ? esc(r.name) : '—'; }).join(', ')}` : ''}</div>` : ''}
       <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Jugador</th><th>Equipo</th><th class="r">Part.</th><th class="r">K/D/A</th><th class="r hide-s">KDA</th><th class="r hide-s">CS/min</th><th class="r">Nota</th><th></th></tr></thead>
       <tbody>${top.map(row).join('')}${myIdx >= 12 ? `<tr><td colspan="9" class="c muted">…</td></tr>${row(list[myIdx], myIdx)}` : ''}</tbody></table></div>
       <p class="small muted" style="margin:8px 0 0">Entran los jugadores con al menos la mitad de partidas que el que más ha jugado. Pulsa un equipo para ver su plantilla.</p></div>`;
@@ -692,8 +692,11 @@
   }
 
   function intlHeader(name, ev, S, sub) {
-    return `<div class="intl-hero ${ev && ev.id}"><div><span class="badge gold">${S.year}</span><h1>${name}</h1><p>${sub}</p></div>
-      ${ev && ev.champion ? `<div class="champ-box">${teamLogo(S.world.teams[ev.champion], 64)}<span><small>Campeón</small><b>${esc(S.world.teams[ev.champion].name)}</b></span></div>` : ''}</div>`;
+    const mine = ev ? (S.pl.intlRes || []).filter((x) => x.year === S.year && x.comp === ev.id).pop() : null;
+    const mvpRow = ev && ev.mvp ? Season.statRows(S, ev.stats || {}, 1).find((r) => r.pid === ev.mvp) : null;
+    return `<div class="intl-hero ${ev && ev.id}"><div><span class="badge gold">${S.year}</span><h1>${name}</h1><p>${sub}</p>
+      ${mine ? `<p class="intl-me">Tu resultado: <b class="${mine.place === 1 ? 'gold' : ''}">${esc(P.intlPlaceTxt(mine.place, mine.txt))}</b></p>` : ''}</div>
+      ${ev && ev.champion ? `<div class="champ-box">${teamLogo(S.world.teams[ev.champion], 64)}<span><small>Campeón</small><b>${esc(S.world.teams[ev.champion].name)}</b>${mvpRow ? `<small style="margin-top:4px">MVP: <b style="font-size:13px">${esc(mvpRow.name)}</b></small>` : ''}</span></div>` : ''}</div>`;
   }
 
   function viewMSI(S) {
@@ -943,7 +946,7 @@
     const yearCards = years.map((y) => {
       const h = hist[y];
       return `<div class="panel"><div class="panel-h"><h2>${y}</h2></div>
-        <div class="kv hist-kv">${IN.filter(([id]) => h.intl[id]).map(([id, n]) => `<div><small>${n}</small>${cell(h.intl[id].champ)}</div>`).join('') || '<p class="small muted">Sin torneos internacionales todavía.</p>'}</div>
+        <div class="kv hist-kv">${IN.filter(([id]) => h.intl[id]).map(([id, n]) => `<div><small>${n}</small>${cell(h.intl[id].champ)}${h.intl[id].mvp ? `<span class="small muted">MVP: ${esc(h.intl[id].mvp)}</span>` : ''}</div>`).join('') || '<p class="small muted">Sin torneos internacionales todavía.</p>'}</div>
         <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>Liga</th><th>Winter</th><th>Spring</th><th>Summer</th></tr></thead><tbody>${lgs.filter((lg) => h.leagues[lg]).map((lg) => `<tr><td class="small muted">${esc(C.LEAGUES[lg].name)}</td>${['winter', 'spring', 'summer'].map((ph) => { const x = h.leagues[lg][ph]; return `<td>${x ? cell(x.champ) + (x.mvp ? `<div class="small muted">MVP: ${esc(x.mvp)}</div>` : '') : '<span class="muted">—</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>`;
     }).join('');
     // Palmarés: títulos reales anteriores a 2026 + los de la partida
@@ -1153,7 +1156,7 @@
       </div>
       <div class="panel"><div class="panel-h"><h2>Logros</h2><span class="small muted">${Object.keys(pl.ach || {}).length}/${C.ACHIEVEMENTS.length}</span></div>
         <div class="ach-grid">${C.ACHIEVEMENTS.map((a) => { const y = (pl.ach || {})[a.id]; return `<div class="ach ${y ? 'on' : ''}" title="${esc(a.desc)}">${ICON.star}<span><b>${esc(a.name)}</b><small>${y ? 'Conseguido en ' + y : esc(a.desc)}</small></span></div>`; }).join('')}</div></div>
-      <div class="panel"><div class="panel-h"><h2>Por temporada</h2></div>${seasons.length ? `<div class="tbl-wrap"><table><thead><tr><th>Competición</th><th>Equipo</th><th class="r">Part.</th><th class="r">V-D</th><th class="r">KDA</th><th class="r">CS/min</th><th class="r">Nota</th><th class="r">MVP</th><th class="r">Puesto</th></tr></thead><tbody>${seasons.map(([k, s]) => `<tr><td>${esc(k)}</td><td><div class="team-cell">${logoByName(s.team, 22)}<span>${esc(s.team)}</span></div></td><td class="r num">${s.g}</td><td class="r num">${s.w}-${s.g - s.w}</td><td class="r num">${s.d ? ((s.k + s.a) / s.d).toFixed(1) : '—'}</td><td class="r num">${s.g ? (s.cs / s.g).toFixed(1) : '—'}</td><td class="r num">${s.g ? (s.r / s.g).toFixed(1) : '—'}</td><td class="r num">${s.mvp}</td><td class="r num">${s.place ? s.place + 'º' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aún no has jugado como profesional.</p>'}</div>
+      <div class="panel"><div class="panel-h"><h2>Por temporada</h2></div>${seasons.length ? `<div class="tbl-wrap"><table><thead><tr><th>Competición</th><th>Equipo</th><th class="r">Part.</th><th class="r">V-D</th><th class="r">KDA</th><th class="r">CS/min</th><th class="r">Nota</th><th class="r">MVP</th><th class="r">Puesto</th></tr></thead><tbody>${seasons.map(([k, s]) => `<tr><td>${esc(k)}</td><td><div class="team-cell">${logoByName(s.team, 22)}<span>${esc(s.team)}</span></div></td><td class="r num">${s.g}</td><td class="r num">${s.w}-${s.g - s.w}</td><td class="r num">${s.d ? ((s.k + s.a) / s.d).toFixed(1) : '—'}</td><td class="r num">${s.g ? (s.cs / s.g).toFixed(1) : '—'}</td><td class="r num">${s.g ? (s.r / s.g).toFixed(1) : '—'}</td><td class="r num">${s.mvp}</td><td class="r ${s.place === 1 ? 'gold' : ''}">${s.placeTxt ? esc(s.placeTxt) : s.place ? (s.place === 1 ? 'Campeón' : s.place + 'º') : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Aún no has jugado como profesional.</p>'}</div>
       <div class="panel"><div class="panel-h"><h2>Historia</h2></div><div class="timeline">${pl.history.slice().reverse().map((h) => `<div class="tl"><b>${h.year}</b><span class="tl-logos">${logosInText(h.text)}</span><span>${esc(h.text)}</span></div>`).join('') || '<p class="muted">Tu historia empieza ahora.</p>'}</div></div>
     </div>`;
   }
@@ -1703,8 +1706,12 @@
     const S = G.S;
     const played = Object.entries(S.pl.stats.champs).sort((a, b) => b[1] - a[1]).map(([c]) => c);
     const list = [...new Set(played.concat(S.pl.pool))].slice(0, 24);
+    const prev = (S.pl.skins || []).slice().sort((a, b) => a.year - b.year);
+    const had = new Set(prev.map((x) => x.champ));
     return `<h2>Skin de campeón del mundo ${S.pl.skinPending}</h2><p class="small muted">Elige el campeón. Tendrá tu skin conmemorativa para siempre (+5 de maestría y muchos seguidores).</p>
-      <div class="champ-grid" style="margin-top:10px">${list.map((c) => `<button class="cg" data-act="skinPick" data-v="${c}">${champImg(c, 56)}<span>${esc(D.champName(c))}</span><span class="small muted">${S.pl.stats.champs[c] || 0} part.</span></button>`).join('')}</div>
+      ${prev.length ? `<h3 style="margin:12px 0 8px">Tus skins anteriores</h3><div class="skin-prev">${prev.map((x) => `<div class="skin-p"><img src="${RC.FX.splash(x.champ)}" alt=""><span><b>${esc(D.champName(x.champ))}</b><small>Worlds ${x.year}</small></span></div>`).join('')}</div>` : ''}
+      <h3 style="margin:14px 0 8px">Elige la nueva</h3>
+      <div class="champ-grid">${list.map((c) => `<button class="cg ${had.has(c) ? 'had' : ''}" data-act="skinPick" data-v="${c}">${champImg(c, 56)}<span>${esc(D.champName(c))}</span><span class="small muted">${had.has(c) ? 'Ya tiene skin' : (S.pl.stats.champs[c] || 0) + ' part.'}</span></button>`).join('')}</div>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" data-act="closeModal">Más tarde</button></div>`;
   }
 
@@ -1887,6 +1894,15 @@
 
   RC.migrate = (S) => {
     if (S && S.world && !S.world.target) S.world.target = W.topMean(S.world);
+    if (S && S.world && !S.world.tierTarget) S.world.tierTarget = Object.assign({}, W.TIER_DEFAULT);
+    // Nombres de relleno "Nombre_Apellido" de partidas antiguas
+    if (S && S.world && !S.world.namesFixed) {
+      const used = new Set(Object.values(S.world.players).map((p) => p.name.toLowerCase()));
+      const ren = {};
+      Object.values(S.world.players).forEach((p) => { if (W.isPlaceholder(p.name)) { const n = W.handle(used, p.name); ren[p.name] = n; p.name = n; } });
+      (S.world.legends || []).forEach((l) => { if (ren[l.name]) l.name = ren[l.name]; });
+      S.world.namesFixed = true;
+    }
     if (S && !S.amateur && S.world && S.cal) { Season.migrate(S); Season.prepareTurn(S); }
     return S;
   };

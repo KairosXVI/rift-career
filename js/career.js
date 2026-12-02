@@ -533,6 +533,7 @@
     pl.streams = 0;
   };
 
+  P.intlPlaceTxt = (place, stage) => (place === 1 ? 'Campeón' : place === 2 ? 'Finalista' : place <= 4 ? 'Top 4' : place <= 8 ? 'Top 8' : stage ? (/suiza/.test(stage) ? 'Fase suiza' : /Play-In/.test(stage) ? 'Play-In' : 'Fase de grupos') : 'Fase previa');
   // place: 1 campeón, 2 finalista, 3-4 top 4, 5-8 top 8, 9+ eliminado antes
   P.onIntlEnd = function (S, id, name, place, stage) {
     const pl = S.pl;
@@ -550,16 +551,17 @@
     }
     pl.history.push({ year: S.year, text: `${nm}: ${txt}.` });
     (pl.intlRes = pl.intlRes || []).push({ year: S.year, comp: id, place, txt });
-    // MVP del MSI y de First Stand
-    if ((id === 'msi' || id === 'fs') && place === 1) {
-      const st = pl.stats.seasons[`${S.year} ${name}`];
-      if (st && st.g && st.r / st.g >= 7.3 && U.chance(0.5)) P.addAward(S, id === 'msi' ? 'msimvp' : 'fsmvp', `MVP ${id === 'msi' ? 'del MSI' : 'de First Stand'} ${S.year}`, { comp: id, boost: id === 'msi' ? 0.7 : 0.5, text: `¡Eres el MVP ${id === 'msi' ? 'del MSI' : 'de First Stand'} ${S.year}!` });
-    }
+    // Posición en la tabla de temporadas
+    const stI = pl.stats.seasons[`${S.year} ${name}`];
+    if (stI) { stI.place = place; stI.placeTxt = P.intlPlaceTxt(place, stage); }
+    // MVP del torneo: lo elige la simulación entre los jugadores del campeón
+    const ev = S.comp && S.comp[id];
+    const isMvp = place === 1 && ev && ev.mvp === 'USER';
+    if (isMvp && (id === 'msi' || id === 'fs')) P.addAward(S, id === 'msi' ? 'msimvp' : 'fsmvp', `MVP ${id === 'msi' ? 'del MSI' : 'de First Stand'} ${S.year}`, { comp: id, boost: id === 'msi' ? 0.7 : 0.5, text: `¡Eres el MVP ${id === 'msi' ? 'del MSI' : 'de First Stand'} ${S.year}!` });
     if (id === 'worlds' && place === 1) {
       pl.skinPending = S.year;
       if (RC.EV) RC.EV.msg(S, { skin: true, from: { name: 'Riot Games', kind: 'system' }, title: '¡Tienes skin de campeón del mundo!', text: `Como campeón de las Worlds ${S.year}, Riot hará una skin conmemorativa. Elige el campeón.` });
-      const st = pl.stats.seasons[`${S.year} Worlds`];
-      if (st && st.g && st.r / st.g >= 7.4 && U.chance(0.5)) {
+      if (isMvp) {
         P.addAward(S, 'wmvp', `MVP de las Worlds ${S.year}`, { comp: 'worlds', boost: 1, text: `¡Eres el MVP de las Worlds ${S.year}!` });
       }
     }

@@ -120,6 +120,14 @@
     const hy = histYear(S);
     hy.intl[e.id] = { champ: S.world.teams[final.winner].name, runner: S.world.teams[final.loser].name };
     awardRoster(S, final.winner, e.id);
+    // MVP del torneo: el mejor (por nota media) del equipo campeón
+    const rows = Season.statRows(S, e.stats || {}, 2).filter((r) => r.team === final.winner).sort((a, b) => b.r - a.r);
+    if (rows.length) {
+      e.mvp = rows[0].pid;
+      hy.intl[e.id].mvp = rows[0].name;
+      if (!rows[0].user && S.world.players[rows[0].pid]) S.world.players[rows[0].pid].mvps = (S.world.players[rows[0].pid].mvps || 0) + 1;
+      if (report && (e.id === 'worlds' || e.id === 'msi') && !rows[0].user) report.headlines.push(`${rows[0].name} es el MVP ${e.id === 'worlds' ? 'de las Worlds' : 'del MSI'} ${S.year}.`);
+    }
     addCareer(S, e.stats);
     if (report) report.headlines.push(e.id === 'worlds' ? `${S.world.teams[final.winner].name} es CAMPEÓN DEL MUNDO ${S.year}.` : `${S.world.teams[final.winner].name} gana ${e.id === 'emea' ? 'las' : 'el'} ${e.name} ${S.year}.`);
   }

@@ -20,6 +20,11 @@
     D.champVersion = ch.version;
     D.teams = tm;
     D.players = pl.map((p) => Object.assign({}, p, { pool: (p.pool || []).map(D.fixChamp).filter((c) => D.champions[c]) }));
+    // Nicks para los jugadores de relleno (siempre el mismo para cada uno)
+    if (RC.W) {
+      const used = new Set(D.players.map((p) => p.name.toLowerCase()));
+      D.players.forEach((p) => { if (RC.W.isPlaceholder(p.name)) p.name = RC.W.handle(used, p.name); });
+    }
     buildChampRoles();
   };
 

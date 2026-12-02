@@ -37,8 +37,9 @@
         }
       }
     }
-    const world = { players, teams, nextId: n, retired: [] };
+    const world = { players, teams, nextId: n, retired: [], namesFixed: true };
     world.target = W.topMean(world);
+    world.tierTarget = W.tierMeans(world);
     // Rellena huecos con jóvenes generados
     for (const team of Object.values(teams)) {
       for (const role of C.ROLES) {
@@ -55,22 +56,58 @@
   const SYL_A = ['Kai', 'Zen', 'Rox', 'Vex', 'Nyx', 'Ryu', 'Lux', 'Tor', 'Mav', 'Shi', 'Jin', 'Kor', 'Fae', 'Dra', 'Vel', 'Sol', 'Hex', 'Ash', 'Bly', 'Cro', 'Rin', 'Yuk', 'Tae', 'Hyu', 'Min', 'Xia', 'Lan', 'Fen', 'Gal', 'Ori', 'Pip', 'Qin', 'Sky', 'Wen', 'Zed', 'Nox', 'Ivo', 'Kas', 'Leo', 'Mio'];
   const SYL_B = ['o', 'ix', 'er', 'ah', 'en', 'ra', 'on', 'is', 'us', 'ey', 'ko', 'ma', 'ru', 'an', 'ar', 'el', 'yn', 'ze', 'ki', 'ta', '', '', ''];
   // Media de los 200 mejores jugadores con equipo: sirve para mantener estable el nivel del mundo
+  // Nivel medio de cada categoría de liga (1 = LCK/LPL … 5 = ligas regionales)
+  W.TIER_DEFAULT = { 1: 87.9, 2: 85.5, 3: 83.5, 4: 80.9, 5: 78.2 };
+  W.tierMeans = function (world) {
+    const by = {};
+    for (const p of Object.values(world.players)) {
+      const t = p.team && world.teams[p.team];
+      if (!t || t.roster[p.role] !== p.id) continue;
+      const tier = C.LEAGUES[t.league].tier;
+      (by[tier] = by[tier] || []).push(W.ovr(p));
+    }
+    const out = {};
+    for (const k of Object.keys(W.TIER_DEFAULT)) out[k] = by[k] && by[k].length >= 10 ? U.round1(U.avg(by[k])) : W.TIER_DEFAULT[k];
+    return out;
+  };
   W.topMean = (world) => U.avg(Object.values(world.players).filter((p) => p.team).map(W.ovr).sort((a, b) => b - a).slice(0, 200));
 
+  // Nicks de jugador: sílabas, palabras con estilo y algún sufijo
+  const WORDS = ['Shiro', 'Kenzo', 'Raiku', 'Mirai', 'Haze', 'Blitz', 'Vortex', 'Echo', 'Nova', 'Onyx', 'Zephyr', 'Kairo', 'Sora', 'Yuki', 'Raven', 'Talon', 'Frost', 'Ember', 'Jett', 'Kyro',
+    'Lumen', 'Moro', 'Nero', 'Orion', 'Pyre', 'Quill', 'Rune', 'Saber', 'Tide', 'Umbra', 'Vale', 'Wisp', 'Xeno', 'Yori', 'Zane', 'Akira', 'Bami', 'Cosmo', 'Dex', 'Eon', 'Flick', 'Gale', 'Hiro',
+    'Iko', 'Juno', 'Kite', 'Milo', 'Oki', 'Pax', 'Rio', 'Sly', 'Taro', 'Uzu', 'Vito', 'Yami', 'Zuko', 'Arlo', 'Brisa', 'Cielo', 'Duna', 'Fuego', 'Lince', 'Niebla', 'Rayo', 'Tormenta', 'Puma',
+    'Kuro', 'Mochi', 'Tofu', 'Panda', 'Lotus', 'Byte', 'Pixel', 'Glitch', 'Spark', 'Drift', 'Fable', 'Grim', 'Hollow', 'Jade', 'Kestrel', 'Lark', 'Mire', 'Nimbus', 'Prism', 'Quasar'];
+  const SUF = ['', '', '', '', '', 'x', 'z', 'o', 'y', 'ie', 'zz', '7', '99', 'Kid', 'One'];
+  function rng(seed) { let h = 2166136261; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); } return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+  function makeHandle(r) {
+    const pick = (a) => a[Math.floor(r() * a.length)];
+    const k = r();
+    if (k < 0.5) return pick(SYL_A) + pick(SYL_B) + (r() < 0.06 ? pick(['X', 'Z', '7']) : '');
+    return pick(WORDS) + pick(SUF);
+  }
+  W.handle = function (used, seed) {
+    const r = seed ? rng(seed) : Math.random;
+    for (let i = 0; i < 60; i++) {
+      const name = makeHandle(r);
+      if (name.length >= 3 && !used.has(name.toLowerCase())) { used.add(name.toLowerCase()); return name; }
+    }
+    return 'Rookie' + Math.floor(r() * 900 + 100);
+  };
+  // Los datos de origen traen jugadores de relleno con nombres tipo "Mateo_Silva"
+  W.isPlaceholder = (name) => /^[A-ZÁÉÍÓÚ][a-záéíóúñ]+_[A-ZÁÉÍÓÚ][a-záéíóúñ]+$/.test(name);
   W.rookieName = function (world) {
     const used = new Set(Object.values(world.players).map((p) => p.name.toLowerCase()));
-    for (let i = 0; i < 50; i++) {
-      const name = U.pick(SYL_A) + U.pick(SYL_B) + (U.chance(0.12) ? U.pick(['X', 'Z', '7', '1', 'Q']) : '');
-      if (!used.has(name.toLowerCase())) return name;
-    }
-    return 'Rookie' + U.randInt(100, 999);
+    return W.handle(used);
   };
 
   W.newRookie = function (world, role, league) {
     const L = C.LEAGUES[league] || C.LEAGUES.LES;
     // Algunos jóvenes salen con mucho talento y crecerán rápido
-    const talent = U.chance(0.12) ? U.rand(1.3, 1.7) : U.rand(0.8, 1.15);
-    const base = L.req - U.rand(2, 7) + (talent > 1.2 ? 3 : 0);
+    // Algún prodigio (3 %), bastantes con talento (12 %) y el resto normales
+    const talent = U.chance(0.03) ? U.rand(1.8, 2.2) : U.chance(0.12) ? U.rand(1.3, 1.7) : U.rand(0.8, 1.15);
+    // Salen algo por debajo del nivel medio de su liga y crecen con los años
+    const tierAvg = (world.tierTarget || W.TIER_DEFAULT)[L.tier] || L.req + 6;
+    const base = Math.max(L.req - 2, tierAvg - U.rand(3, 7)) + (talent > 1.2 ? 2.5 : 0);
     const id = 'p' + world.nextId++;
     const p = {
       id, name: W.rookieName(world), role, age: U.randInt(17, 19),
@@ -222,6 +259,22 @@
       fas.sort((a, b) => W.ovr(a) - W.ovr(b)).slice(0, fas.length - 250).forEach((p) => delete world.players[p.id]);
     }
     if (world.retired.length > 100) world.retired = world.retired.slice(-100);
+    // Recalibra cada categoría de liga hacia su nivel original (los regens no hunden las ligas menores)
+    const tt = world.tierTarget || W.TIER_DEFAULT;
+    const now = W.tierMeans(world);
+    for (const tier of Object.keys(tt)) {
+      const gap = tt[tier] - now[tier];
+      if (Math.abs(gap) < 0.2) continue;
+      for (const t of Object.values(world.teams)) {
+        if (String(C.LEAGUES[t.league].tier) !== String(tier)) continue;
+        for (const r of C.ROLES) {
+          const p = world.players[t.roster[r]];
+          if (!p) continue;
+          const g = gap * 0.85 * (p.age <= 25 ? 1 : 0.6);
+          p.mech = U.round1(U.clamp(p.mech + g, 40, 99)); p.macro = U.round1(U.clamp(p.macro + g, 40, 99)); p.ment = U.round1(U.clamp(p.ment + g, 40, 99));
+        }
+      }
+    }
     // Recalibra el nivel global para que el mundo no se debilite con los años
     if (world.target) {
       const gap = world.target - W.topMean(world);
